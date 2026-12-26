@@ -68,4 +68,4 @@ jobs:
             --exclude=requirements.txt \
             --severity-threshold=high
 
-          snyk test --file=apps/api/requirements.txt --command=/tmp/snyk-venv/bin/python3 --severity-threshold=high
+          snyk test --file=apps/api/requirements.txt --command=/tmp/snyk-venv/bin/python3 --policy-path=apps/api --severity-threshold=high
