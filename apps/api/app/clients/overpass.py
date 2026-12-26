@@ -56,6 +56,49 @@ def _extract_details(tags: dict[str, str]) -> dict[str, str] | None:
     return details or None
 
 
+# Tags that supply the display name, in fallback order (see _parse_merged_elements).
+NAME_TAG_KEYS: tuple[str, ...] = ("name", "name:en", "ref")
+
+
+def tags_to_keep(tag_pairs: list[tuple[str, str]]) -> set[str]:
+    """Tag keys an element needs in order to be categorised and rendered.
+
+    Used by the POI snapshot extractor so that a stored element parses exactly
+    like the Overpass element it came from: the matched keys, the name keys and
+    the allow-listed detail keys. Everything else is dropped.
+    """
+    keys = {key for key, _value in tag_pairs}
+    keys.update(NAME_TAG_KEYS)
+    for tag_names in _DETAIL_TAGS.values():
+        keys.update(tag_names)
+    return keys
+
+
+def build_tag_to_category(
+    specs: list["CategorySpec"],
+) -> dict[tuple[str, str], list[str]]:
+    """Map each (key, value) tag pair to the categories that request it."""
+    tag_to_category: dict[tuple[str, str], list[str]] = {}
+    for category, tags, _radius_m in specs:
+        for pair in tags:
+            categories = tag_to_category.setdefault(pair, [])
+            if category not in categories:
+                categories.append(category)
+    return tag_to_category
+
+
+def parse_category_elements(
+    elements: list[dict], specs: list["CategorySpec"]
+) -> dict[str, list[dict]]:
+    """Parse raw elements (Overpass shape) into {category: [facility_dict, ...]}.
+
+    Public entry point shared by the Overpass client and the POI snapshot
+    repository, so both sources produce identical facility dicts.
+    """
+    parsed = _parse_merged_elements(elements, build_tag_to_category(specs))
+    return {category: parsed.get(category, []) for category, _tags, _radius_m in specs}
+
+
 def _build_merged_query(specs: list[CategorySpec], lat: float, lon: float) -> str:
     """Build a single OverpassQL query covering multiple categories.
 
@@ -152,7 +195,7 @@ def _parse_merged_elements(
             )
             continue
 
-        base_name = tags.get("name") or tags.get("name:en") or tags.get("ref")
+        base_name = next((tags[k] for k in NAME_TAG_KEYS if tags.get(k)), None)
         details = _extract_details(tags)
 
         for category in categories:
@@ -212,12 +255,7 @@ class OverpassClient:
         if not specs:
             return {}
 
-        tag_to_category: dict[tuple[str, str], list[str]] = {}
-        for category, tags, _radius_m in specs:
-            for pair in tags:
-                categories = tag_to_category.setdefault(pair, [])
-                if category not in categories:
-                    categories.append(category)
+        tag_to_category = build_tag_to_category(specs)
 
         query = _build_merged_query(specs, lat, lon)
         label = ",".join(category for category, _tags, _radius_m in specs)
@@ -231,6 +269,53 @@ class OverpassClient:
 
         parsed = _parse_merged_elements(elements, tag_to_category)
         return {category: parsed.get(category, []) for category, _tags, _radius_m in specs}
+
+    async def find_elements_near(
+        self,
+        tags: list[tuple[str, str]],
+        lat: float,
+        lon: float,
+        radius_m: float,
+        *,
+        retries: int = 1,
+    ) -> list[dict]:
+        """Raw OSM elements carrying any of `tags` within `radius_m` metres of (lat, lon).
+
+        Used to check whether a proposed facility is already mapped. Raises on
+        failure (or CircuitOpenError while the breaker is open), so callers can
+        tell "no match" apart from "could not check".
+        """
+        lines = "\n".join(
+            f'  nwr["{key}"="{value}"](around:{radius_m},{lat},{lon});' for key, value in tags
+        )
+        query = f"[out:json][timeout:25];\n(\n{lines}\n);\nout center;"
+        return await self._run_query(query, retries, "map-correction-near")
+
+    async def fetch_element_tags(
+        self,
+        osm_id: str,
+        tags: list[tuple[str, str]],
+        *,
+        retries: int = 1,
+    ) -> bool:
+        """True if the OSM element `osm_id` (for example "node/12345") still exists
+        and carries at least one of `tags`. False if it is missing or untagged.
+
+        Raises on failure, like find_elements_near.
+        """
+        element_type, element_id = osm_id.split("/", 1)
+        query = f"[out:json][timeout:25];\n{element_type}({element_id});\nout tags;"
+        elements = await self._run_query(query, retries, "map-correction-remove")
+        return any(
+            (element.get("tags") or {}).get(key) == value
+            for element in elements
+            for key, value in tags
+        )
+
+    async def _run_query(self, query: str, retries: int, label: str) -> list[dict]:
+        if self._breaker is not None:
+            return await self._breaker.call(lambda: self._post_with_retry(query, retries, label))
+        return await self._post_with_retry(query, retries, label)
 
     async def _post_with_retry(self, query: str, retries: int, label: str) -> list[dict]:
         last_exc: Exception | None = None

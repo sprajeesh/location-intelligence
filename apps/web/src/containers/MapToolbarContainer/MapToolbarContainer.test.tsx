@@ -3,6 +3,15 @@ import userEvent from '@testing-library/user-event';
 import { MapToolbarContainer } from './MapToolbarContainer';
 import { useLocationStore } from '@/store';
 import * as useIsDesktopModule from '@/hooks/useIsDesktop';
+import en from '@/i18n/en.json';
+
+jest.mock('next-intl', () => ({
+  useTranslations: (ns?: string) => (key: string) =>
+    key.split('.').reduce<unknown>(
+      (node, part) => (node as Record<string, unknown>)[part],
+      ns ? (en as Record<string, unknown>)[ns] : en,
+    ),
+}));
 
 jest.mock('react-leaflet', () => ({
   useMap: jest.fn(),
@@ -57,6 +66,7 @@ describe('MapToolbarContainer', () => {
     });
 
     it('renders zoom to features button', () => {
+      jest.spyOn(useIsDesktopModule, 'useIsDesktop').mockReturnValue(true);
       render(<MapToolbarContainer {...defaultProps} />);
       expect(screen.getByRole('button', { name: 'Zoom to features' })).toBeInTheDocument();
     });
@@ -67,6 +77,7 @@ describe('MapToolbarContainer', () => {
     });
 
     it('renders the layer selector', () => {
+      jest.spyOn(useIsDesktopModule, 'useIsDesktop').mockReturnValue(true);
       render(<MapToolbarContainer {...defaultProps} />);
       expect(screen.getByRole('button', { name: 'Map layers' })).toBeInTheDocument();
     });
@@ -75,14 +86,25 @@ describe('MapToolbarContainer', () => {
       jest.spyOn(useIsDesktopModule, 'useIsDesktop').mockReturnValue(true);
       const { container } = render(<MapToolbarContainer {...defaultProps} />);
       const separators = container.querySelectorAll('[role="separator"]');
-      expect(separators).toHaveLength(2);
+      expect(separators).toHaveLength(3);
     });
 
-    it('renders fewer separators on mobile due to hidden zoom buttons', () => {
+    it('shows only Locate and a "more" toggle on mobile until expanded', async () => {
       jest.spyOn(useIsDesktopModule, 'useIsDesktop').mockReturnValue(false);
       const { container } = render(<MapToolbarContainer {...defaultProps} />);
-      const separators = container.querySelectorAll('[role="separator"]');
-      expect(separators).toHaveLength(1);
+      expect(screen.getByRole('button', { name: 'Current location' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Zoom to features' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Map layers' })).not.toBeInTheDocument();
+      expect(container.querySelectorAll('[role="separator"]')).toHaveLength(0);
+
+      await userEvent.click(screen.getByRole('button', { name: 'More map controls' }));
+      expect(screen.getByRole('button', { name: 'Zoom to features' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Remove all markers' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Map layers' })).toBeInTheDocument();
+      expect(container.querySelectorAll('[role="separator"]')).toHaveLength(2);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Fewer map controls' }));
+      expect(screen.queryByRole('button', { name: 'Zoom to features' })).not.toBeInTheDocument();
     });
   });
 
@@ -175,6 +197,19 @@ describe('MapToolbarContainer', () => {
       render(<MapToolbarContainer {...defaultProps} />);
       await user.click(screen.getByRole('button', { name: 'Zoom to features' }));
       expect(mockMap.fitBounds).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Report a missing place', () => {
+    it('is shown', () => {
+      render(<MapToolbarContainer {...defaultProps} />);
+      expect(screen.getByRole('button', { name: 'Report a missing place' })).toBeInTheDocument();
+    });
+
+    it('starts placement mode when clicked', async () => {
+      render(<MapToolbarContainer {...defaultProps} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Report a missing place' }));
+      expect(useLocationStore.getState().correctionMode).toBe('placing');
     });
   });
 

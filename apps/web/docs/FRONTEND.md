@@ -23,7 +23,27 @@ UI behaviour and rules for `apps/web/`. Stack, structure, setup and error-report
 
 ## Layout — Mobile
 
-Results panel becomes a draggable bottom sheet. Map occupies most of the screen.
+Below `md`, once an address is selected the map is a full-bleed backdrop and
+nothing else swaps it out:
+
+- **Top bar** (floating): the address search. A hamburger `MobileMenu` sits inside
+  the field's left edge (Theme, Score settings, Language and
+  the site links) and the lens is a submit button at the right end, before the
+  clear (X) once there is text.
+  The footer is desktop-only.
+- **Results sheet** (`ResultsSheet`): a bottom sheet with `peek` (~104px, address
+  plus an icon-only Report button pinned to the right of that row, outside the drag handle so
+  tapping it never moves the sheet), `half` (default after a search) and `full` snap points. Only the
+  handle drags (tap cycles, arrow keys step), so the list inside scrolls normally.
+  The sheet sits `MAP_EDGE_GAP_PX` (16px) above the map's bottom edge so the scale bar and attribution stay visible.
+  State lives in the store as `sheetSnap`; `isMapViewOnMobile` is true exactly at
+  `peek`. Showing a marker or tapping a facility drops the sheet to `peek`.
+- **Map camera** keeps its target clear of the sheet via `mapBottomInsetPx`
+  (see `useMapViewportSync`).
+- **Map toolbar** shows Locate and a "more" button; the rest folds away.
+- Touch targets are 44px and inputs are 16px below `md` (prevents iOS focus zoom).
+
+Before an address is selected the search floats over the map as before.
 
 ## Theme
 
@@ -65,6 +85,17 @@ Solid, light-first UI with an opt-in dark toggle (`ThemeToggle`, persisted via
 - Fit bounds on initial search result
 - Preserve zoom level on filter/visibility changes
 - Max 500 markers rendered
+
+## Map corrections
+
+Backend contract: `apps/api/docs/API_CONTRACT.md` (`POST /map-corrections`).
+
+- **Add:** the "Report a missing place" toolbar button enters placement mode. The next map click, or "Use map centre", sets the point and opens `MapCorrectionForm`. Escape cancels placement.
+- **Address suggestions** in the add form fill the address text only. Picking one never moves the point, and its coordinates are discarded. Escape closes the dropdown without closing the form.
+- **Remove:** a facility popup action ("Report this place as closed") opens the form for its OSM element. The action is hidden when the feature ID doesn't parse (`osmFeatureId.ts`). The submitted payload carries the facility's type and point as well as the OSM ID, because the API requires them for remove too (see `API_CONTRACT.md`).
+- Correction state lives in the store and is not persisted. The reporter's email is held in the form only: it is never stored, logged, or put in a toast.
+- Outcomes: `202` and `200` toast and close the form. `422` marks fields inline on the add form; the remove form has no fields, so it shows a generic message. `429` shows the wait. `5xx` or a network error toasts with Retry.
+- Each submission mints its own correlation ID (`useMapCorrection`).
 
 ## Address search flow
 
@@ -113,4 +144,3 @@ Translations live in `src/i18n/en.json`; `mi.json` mirrors its keys. Add every n
 
 - Title tags, meta descriptions, OpenGraph tags, JSON-LD structured data
 - Canonical URLs, single `<h1>`, semantic HTML5
-

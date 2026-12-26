@@ -53,6 +53,11 @@ prefix, e.g. `event:overpass.*`.
 | `overpass.retry`                  | WARNING | Overpass client, before each retry              |
 | `overpass.batch_failed`           | ERROR   | facilities service, after retries are exhausted |
 | `overpass.unmatched_element`      | WARNING | Overpass client                                 |
+| `poi_snapshot.loaded`             | INFO    | startup, manifest read                          |
+| `poi_snapshot.not_loaded`         | WARNING | startup, no manifest row (all categories use Overpass) |
+| `poi_snapshot.unavailable`        | WARNING | startup, manifest could not be read (all categories use Overpass) |
+| `poi_snapshot.partial_coverage`   | WARNING | startup, categories the snapshot does not cover |
+| `poi_snapshot.query_failed`       | ERROR   | facilities service, a snapshot query failed     |
 | `osrm.route_unavailable`          | WARNING | OSRM client, route call                         |
 | `osrm.route_failed`               | WARNING | OSRM client, route call                         |
 | `osrm.breaker_open`               | WARNING | OSRM client, route call                         |
@@ -78,6 +83,12 @@ prefix, e.g. `event:overpass.*`.
 | `report.map_render_failed`        | ERROR   | report section (falls back to a table)          |
 | `report_store.*`                  | WARNING | report Redis store reads and writes             |
 | `client.error`                    | WARNING / ERROR | `POST /client-errors`, browser reports (WARNING for `kind=api`) |
+| `map_correction.received`         | INFO    | `POST /map-corrections`, every submission (`correction_type`) |
+| `map_correction.stored`           | INFO    | map corrections service, new pending row (`correction_type`, `dedupe_checked`) |
+| `map_correction.merged`           | INFO    | map corrections service, duplicate bumped `report_count` (`correction_type`) |
+| `map_correction.already_mapped`   | INFO    | map corrections service, `add` matched OSM within 100 m; nothing stored |
+| `map_correction.already_removed`  | INFO    | map corrections service, `remove` target gone or untagged; nothing stored |
+| `map_correction.rejected`         | INFO    | map corrections service (`error_loc`: field name, or `reason=honeypot`) and 422 handler (`error_loc`: field names only) |
 
 ## Browser errors
 
