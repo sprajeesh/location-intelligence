@@ -4,6 +4,10 @@
   "main": ".open-next/worker.js",
   "compatibility_date": "2024-09-23",
   "compatibility_flags": ["nodejs_compat"],
+  // Wrangler creates the DNS record and certificate on deploy. Declaring a
+  // route turns workers.dev off by default, so keep the old URL on explicitly.
+  "routes": [{ "pattern": "li.enteaashayam.org.nz", "custom_domain": true }],
+  "workers_dev": true,
   "assets": {
     "binding": "ASSETS",
     "directory": ".open-next/assets"

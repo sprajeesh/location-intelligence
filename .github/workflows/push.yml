@@ -224,6 +224,8 @@ jobs:
         working-directory: apps/web
     env:
       NEXT_PUBLIC_API_URL: ${{ secrets.PROD_API_URL }}
+      # Inlined at build time: canonical, OpenGraph, robots and sitemap URLs.
+      NEXT_PUBLIC_SITE_URL: https://li.enteaashayam.org.nz
     steps:
       - name: Checkout code
         uses: actions/checkout@2d1c1198e79c30cca5c3957b1e3b65ce95b5356e
