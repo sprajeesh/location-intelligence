@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.16.1](https://github.com/sprajeesh/location-intelligence/compare/api@v0.16.0...api@v0.16.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **api:** clear Snyk high-severity findings ([#462](https://github.com/sprajeesh/location-intelligence/issues/462)) ([c477235](https://github.com/sprajeesh/location-intelligence/commit/c4772351f98a2d5bd7c1b2c94dab0514cb4d7168))
+
+
+### Documentation
+
+* **api:** record first POI snapshot workflow run ([#459](https://github.com/sprajeesh/location-intelligence/issues/459)) ([24aacdf](https://github.com/sprajeesh/location-intelligence/commit/24aacdf0621137fb3be3edb4f1ee78c76ee24ffd))
+
 ## [0.16.0](https://github.com/sprajeesh/location-intelligence/compare/api@v0.15.1...api@v0.16.0) (2026-11-09)
 
 
