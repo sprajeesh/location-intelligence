@@ -456,7 +456,7 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.168.5" },
     { name = "httpx", specifier = ">=0.29.0" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.6" },
-    { name = "pydantic", specifier = ">=2.9.0" },
+    { name = "pydantic", specifier = ">=2.13.5" },
     { name = "pydantic-settings", specifier = ">=2.6.0" },
     { name = "redis", specifier = ">=8.1.0" },
     { name = "reportlab", specifier = ">=5.2.0" },

@@ -6,7 +6,7 @@ dependencies = [
     "fastapi>=0.168.5",
     "uvicorn[standard]>=0.53.0",
     "httpx>=0.29.0",
-    "pydantic>=2.9.0",
+    "pydantic>=2.13.5",
     "pydantic-settings>=2.6.0",
     # Not imported directly; floor keeps Snyk-flagged releases out.
     "starlette>=1.11.2",
