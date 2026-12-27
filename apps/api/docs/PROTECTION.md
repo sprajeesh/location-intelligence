@@ -31,7 +31,7 @@ Everything below addresses one of those two.
 ## Rate limiting
 
 Every route except `/health` is rate-limited per caller, backed by Redis
-(`app/api/rate_limit.py`, using `fastapi-limiter`'s Lua script for atomic
+(`app/api/rate_limit.py`, using a small Lua script for atomic
 counting). `POST /location/analyze` gets the strictest default since it's the
 one that fans out to Overpass/OSRM; `/search/address` and `/categories` are
 cheap lookups and get looser limits.

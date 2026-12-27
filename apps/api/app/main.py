@@ -7,7 +7,6 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from fastapi_limiter import FastAPILimiter
 
 from app.api import (
     analyze,
@@ -23,7 +22,7 @@ from app.api import (
 )
 from app.api.concurrency import InFlightLimiter, analyze_capacity_guard
 from app.api.deps import verify_api_key
-from app.api.rate_limit import bff_client_identifier, rate_limit_exceeded, rate_limiter
+from app.api.rate_limit import RateLimitStore, rate_limiter
 from app.api.validation_errors import validation_error_detail
 from app.clients import redis_client as redis_module
 from app.clients.circuit_breaker import CircuitBreaker
@@ -68,12 +67,10 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     cache = CacheRepository(redis_client)
 
     # Rate limiting (app/api/rate_limit.py) -- fails open via rate_limiter()'s
-    # wrapper when Redis is unavailable, so only enable the library's own
-    # atomic Lua script when there's a real connection to run it on.
+    # wrapper when Redis is unavailable, so only load the atomic Lua script when
+    # there's a real connection to run it on.
     if redis_client is not None:
-        await FastAPILimiter.init(
-            redis_client, identifier=bff_client_identifier, http_callback=rate_limit_exceeded
-        )
+        await RateLimitStore.init(redis_client)
     else:
         logger.warning(
             "Rate limiting disabled -- Redis unavailable, failing open",

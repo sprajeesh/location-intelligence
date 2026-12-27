@@ -19,11 +19,10 @@ import fakeredis.aioredis as fakeredis
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from fastapi_limiter import FastAPILimiter
 from pydantic import ValidationError
 from sqlalchemy import text
 
-from app.api.rate_limit import bff_client_identifier, rate_limit_exceeded
+from app.api.rate_limit import RateLimitStore
 from app.clients.circuit_breaker import CircuitOpenError
 from app.clients.overpass import OverpassClient
 from app.config.settings import Settings, get_settings
@@ -106,7 +105,7 @@ def client(repo: MagicMock, overpass: MagicMock, monkeypatch: pytest.MonkeyPatch
     scoring = build_test_scoring_config()
     with patch("app.main.load_scoring_config", new=AsyncMock(return_value=scoring)):
         with TestClient(application) as test_client:
-            monkeypatch.setattr(FastAPILimiter, "redis", None)
+            monkeypatch.setattr(RateLimitStore, "redis", None)
             application.state.map_correction_svc = MapCorrectionService(
                 repo, overpass, scoring, _settings()
             )
@@ -466,8 +465,8 @@ async def fake_redis():
 
 @pytest.fixture
 async def limiter_script_sha(fake_redis: fakeredis.FakeRedis) -> str:
-    """The limiter's Lua script, loaded the way FastAPILimiter.init would load it."""
-    return await fake_redis.script_load(FastAPILimiter.lua_script)
+    """The limiter's Lua script, loaded the way RateLimitStore.init would load it."""
+    return await fake_redis.script_load(RateLimitStore.lua_script)
 
 
 @pytest.fixture
@@ -485,10 +484,8 @@ def limited_client(
         with TestClient(application) as test_client:
             # Swap in the fake after startup: the lifespan may have connected to a
             # real Redis, and this test must count against fakeredis only.
-            monkeypatch.setattr(FastAPILimiter, "redis", fake_redis)
-            monkeypatch.setattr(FastAPILimiter, "identifier", bff_client_identifier)
-            monkeypatch.setattr(FastAPILimiter, "http_callback", rate_limit_exceeded)
-            monkeypatch.setattr(FastAPILimiter, "lua_sha", limiter_script_sha)
+            monkeypatch.setattr(RateLimitStore, "redis", fake_redis)
+            monkeypatch.setattr(RateLimitStore, "lua_sha", limiter_script_sha)
             application.state.map_correction_svc = MapCorrectionService(
                 repo, overpass, scoring, _settings()
             )
@@ -557,7 +554,7 @@ class TestRateLimit:
     def test_redis_down_fails_open(
         self, limited_client: TestClient, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        monkeypatch.setattr(FastAPILimiter, "redis", None)
+        monkeypatch.setattr(RateLimitStore, "redis", None)
         headers = {"X-Forwarded-Client-Ip": "203.0.113.24"}
 
         statuses = [
