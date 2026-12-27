@@ -1,5 +1,84 @@
 # Changelog
 
+## [0.32.1](https://github.com/sprajeesh/location-intelligence/compare/web@v0.32.0...web@v0.32.1) (2026-10-28)
+
+
+### Bug Fixes
+
+* **web:** keep score category and facility labels on one line ([#450](https://github.com/sprajeesh/location-intelligence/issues/450)) ([8dd7342](https://github.com/sprajeesh/location-intelligence/commit/8dd7342ac824ad4db984b177ca12057af81b93e4))
+
+## [0.32.0](https://github.com/sprajeesh/location-intelligence/compare/web@v0.31.0...web@v0.32.0) (2026-10-28)
+
+
+### Features
+
+* **ui:** language switcher re-alignment ([#447](https://github.com/sprajeesh/location-intelligence/issues/447)) ([9ad537a](https://github.com/sprajeesh/location-intelligence/commit/9ad537adf0a52e0b4ec8c604097793c3d1d99354))
+* **web:** rename score settings button to "Score settings" ([#443](https://github.com/sprajeesh/location-intelligence/issues/443)) ([3eccf48](https://github.com/sprajeesh/location-intelligence/commit/3eccf484b2c6f00d5d4d76dc5dcee6e917c2031f))
+
+
+### Bug Fixes
+
+* adjust scale control css ([#441](https://github.com/sprajeesh/location-intelligence/issues/441)) ([e89b5fe](https://github.com/sprajeesh/location-intelligence/commit/e89b5fec259860f981a79f6aed810f25d9bc2774))
+* **map:** leave a gap between map footer and result sheet ([#440](https://github.com/sprajeesh/location-intelligence/issues/440)) ([0296f5a](https://github.com/sprajeesh/location-intelligence/commit/0296f5a3be891628946831024828d773de2bbc44))
+
+## [0.31.0](https://github.com/sprajeesh/location-intelligence/compare/web@v0.30.1...web@v0.31.0) (2026-10-24)
+
+
+### Features
+
+* **web:** move Report to an icon button in the mobile results sheet header ([#437](https://github.com/sprajeesh/location-intelligence/issues/437)) ([2f3f808](https://github.com/sprajeesh/location-intelligence/commit/2f3f8089ceba7ac882a2ba4d27346fcf6d99826e))
+
+
+### Bug Fixes
+
+* **web:** compact the overall score hero card on mobile ([#435](https://github.com/sprajeesh/location-intelligence/issues/435)) ([7294d12](https://github.com/sprajeesh/location-intelligence/commit/7294d1277193958800dc82dd79c6a26848544520))
+* **web:** drop score prefix from mobile results sheet summary ([#434](https://github.com/sprajeesh/location-intelligence/issues/434)) ([5efe879](https://github.com/sprajeesh/location-intelligence/commit/5efe879384238db022d9d043fdbe34d8094eab45))
+* **web:** keep map toolbar button size on mobile ([#433](https://github.com/sprajeesh/location-intelligence/issues/433)) ([3fd41ac](https://github.com/sprajeesh/location-intelligence/commit/3fd41ac42362bb079751f79b1017927ced0d44b3))
+* **web:** match search padding in mobile results view to initial view ([#436](https://github.com/sprajeesh/location-intelligence/issues/436)) ([3d19d7a](https://github.com/sprajeesh/location-intelligence/commit/3d19d7a3d4f28be9ef161593b8da0e3d65912ad1))
+
+## [0.30.1](https://github.com/sprajeesh/location-intelligence/compare/web@v0.30.0...web@v0.30.1) (2026-10-24)
+
+
+### Bug Fixes
+
+* **web:** upgrade @opennextjs/cloudflare to 1.20.13 for next 16.4.1 ([#429](https://github.com/sprajeesh/location-intelligence/issues/429)) ([ef9426f](https://github.com/sprajeesh/location-intelligence/commit/ef9426fa5a834fbc6352a350f6c3d4132540292d))
+
+## [0.30.0](https://github.com/sprajeesh/location-intelligence/compare/web@v0.29.0...web@v0.30.0) (2026-10-23)
+
+
+### Features
+
+* **web:** hamburger inside mobile search, lens at right, shorter placeholder ([#425](https://github.com/sprajeesh/location-intelligence/issues/425)) ([ec47d00](https://github.com/sprajeesh/location-intelligence/commit/ec47d005cd28dd1994d79cf699386cb0cc78d78d))
+* **web:** mobile declutter — overflow menu, no mobile footer, collapsed map toolbar ([#418](https://github.com/sprajeesh/location-intelligence/issues/418)) ([ec9dd4c](https://github.com/sprajeesh/location-intelligence/commit/ec9dd4c773573c6ed3ffbb79da9c4f4255992fc2))
+* **web:** mobile foundations — 16px inputs, 44px touch targets, safe areas, dvh ([#417](https://github.com/sprajeesh/location-intelligence/issues/417)) ([3f0a869](https://github.com/sprajeesh/location-intelligence/commit/3f0a8693ddd16ec47468c7735e9d94ad56003370))
+* **web:** mobile map-first layout with bottom results sheet ([#419](https://github.com/sprajeesh/location-intelligence/issues/419)) ([36c82f1](https://github.com/sprajeesh/location-intelligence/commit/36c82f172584dc426be8eb6552b0c4cf57a0d2d1))
+
+
+### Bug Fixes
+
+* **web:** upgrade next to 16.4.1 and ignore unfixable picomatch ReDoS ([#422](https://github.com/sprajeesh/location-intelligence/issues/422)) ([53a4f02](https://github.com/sprajeesh/location-intelligence/commit/53a4f0249e9cbfa8f3c893e06025c43a7601bb3f))
+
+
+### Performance Improvements
+
+* **web:** shared useIsDesktop listener, store selectors, lazy modals ([#420](https://github.com/sprajeesh/location-intelligence/issues/420)) ([b280a5e](https://github.com/sprajeesh/location-intelligence/commit/b280a5e983244e8d7c4065ae385d96d1b9d71e23))
+
+## [0.29.0](https://github.com/sprajeesh/location-intelligence/compare/web@v0.28.0...web@v0.29.0) (2026-10-15)
+
+
+### Features
+
+* **web:** enable map correction submit only when required fields are set ([#410](https://github.com/sprajeesh/location-intelligence/issues/410)) ([0ab0e9e](https://github.com/sprajeesh/location-intelligence/commit/0ab0e9e1caadcf1984b7b495ff08cd1a0fb42a4a))
+* **web:** map corrections UI behind a feature flag ([#389](https://github.com/sprajeesh/location-intelligence/issues/389)) ([#404](https://github.com/sprajeesh/location-intelligence/issues/404)) ([b52cd9d](https://github.com/sprajeesh/location-intelligence/commit/b52cd9d5b881355a11590b52b4a6445abf6a1371))
+
+## [0.28.0](https://github.com/sprajeesh/location-intelligence/compare/web@v0.27.0...web@v0.28.0) (2026-10-14)
+
+
+### Features
+
+* **web:** add remove all markers button to map toolbar ([#383](https://github.com/sprajeesh/location-intelligence/issues/383)) ([7f8c364](https://github.com/sprajeesh/location-intelligence/commit/7f8c364eb7899e0ad6493b72ad397e2ef9c3be6e))
+* **web:** switch global font to Plus Jakarta Sans ([#385](https://github.com/sprajeesh/location-intelligence/issues/385)) ([c13e23a](https://github.com/sprajeesh/location-intelligence/commit/c13e23a3430d0eef5d826a627ae71459bbbf3d24))
+
 ## [0.27.0](https://github.com/sprajeesh/location-intelligence/compare/web@v0.26.0...web@v0.27.0) (2026-10-13)
 
 

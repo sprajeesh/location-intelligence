@@ -1,5 +1,62 @@
 # Changelog
 
+## [0.16.1](https://github.com/sprajeesh/location-intelligence/compare/api@v0.16.0...api@v0.16.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **api:** clear Snyk high-severity findings ([#462](https://github.com/sprajeesh/location-intelligence/issues/462)) ([c477235](https://github.com/sprajeesh/location-intelligence/commit/c4772351f98a2d5bd7c1b2c94dab0514cb4d7168))
+
+
+### Documentation
+
+* **api:** record first POI snapshot workflow run ([#459](https://github.com/sprajeesh/location-intelligence/issues/459)) ([24aacdf](https://github.com/sprajeesh/location-intelligence/commit/24aacdf0621137fb3be3edb4f1ee78c76ee24ffd))
+
+## [0.16.0](https://github.com/sprajeesh/location-intelligence/compare/api@v0.15.1...api@v0.16.0) (2026-11-09)
+
+
+### Features
+
+* **api:** serve facility categories from a local OSM POI snapshot ([#456](https://github.com/sprajeesh/location-intelligence/issues/456)) ([7734180](https://github.com/sprajeesh/location-intelligence/commit/77341803afdf3c67ea8d3d46879b40ba88537952))
+
+
+### Bug Fixes
+
+* **api:** pin pypdf to 6.21.4 to clear Snyk high-severity findings ([#455](https://github.com/sprajeesh/location-intelligence/issues/455)) ([bb8085c](https://github.com/sprajeesh/location-intelligence/commit/bb8085cf3f31f9454de82eefffc973a35dc83ef9))
+
+## [0.15.1](https://github.com/sprajeesh/location-intelligence/compare/api@v0.15.0...api@v0.15.1) (2026-10-24)
+
+
+### Bug Fixes
+
+* **web:** upgrade @opennextjs/cloudflare to 1.20.13 for next 16.4.1 ([#429](https://github.com/sprajeesh/location-intelligence/issues/429)) ([ef9426f](https://github.com/sprajeesh/location-intelligence/commit/ef9426fa5a834fbc6352a350f6c3d4132540292d))
+
+## [0.15.0](https://github.com/sprajeesh/location-intelligence/compare/api@v0.14.0...api@v0.15.0) (2026-10-23)
+
+
+### Features
+
+* **web:** mobile map-first layout with bottom results sheet ([#419](https://github.com/sprajeesh/location-intelligence/issues/419)) ([36c82f1](https://github.com/sprajeesh/location-intelligence/commit/36c82f172584dc426be8eb6552b0c4cf57a0d2d1))
+
+
+### Bug Fixes
+
+* **web:** upgrade next to 16.4.1 and ignore unfixable picomatch ReDoS ([#422](https://github.com/sprajeesh/location-intelligence/issues/422)) ([53a4f02](https://github.com/sprajeesh/location-intelligence/commit/53a4f0249e9cbfa8f3c893e06025c43a7601bb3f))
+
+## [0.14.0](https://github.com/sprajeesh/location-intelligence/compare/api@v0.13.0...api@v0.14.0) (2026-10-15)
+
+
+### Features
+
+* **api:** add map_corrections table (migration, model, repository) ([#400](https://github.com/sprajeesh/location-intelligence/issues/400)) ([fcbd46b](https://github.com/sprajeesh/location-intelligence/commit/fcbd46bd460742dcc57946dfebc8e89d468c679a))
+* **api:** POST /map-corrections endpoint (validation, dedupe, rate limit) ([#401](https://github.com/sprajeesh/location-intelligence/issues/401)) ([21b6c00](https://github.com/sprajeesh/location-intelligence/commit/21b6c00b137aef802608901d0ede6c6007169da6))
+
+
+### Documentation
+
+* correct the remove request contract and the map corrections frontend notes ([#405](https://github.com/sprajeesh/location-intelligence/issues/405)) ([77928d1](https://github.com/sprajeesh/location-intelligence/commit/77928d1b884a503d02c98990550a14f31b7e54f4))
+* refresh AGENTS.md and split API and frontend detail into docs ([#394](https://github.com/sprajeesh/location-intelligence/issues/394)) ([797c6ca](https://github.com/sprajeesh/location-intelligence/commit/797c6ca9b0ae55624683e7f58e5f44afe94adf92))
+
 ## [0.13.0](https://github.com/sprajeesh/location-intelligence/compare/api@v0.12.0...api@v0.13.0) (2026-10-12)
 
 

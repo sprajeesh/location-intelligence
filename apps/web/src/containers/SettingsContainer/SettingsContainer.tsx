@@ -5,7 +5,12 @@ import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { Settings } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import { SettingsModal } from "@/components/SettingsModal";
+import dynamic from "next/dynamic";
+
+// Only mounted once the user opens Scoring, so keep it out of the first-load bundle.
+const SettingsModal = dynamic(() =>
+  import("@/components/SettingsModal").then((m) => m.SettingsModal),
+);
 import { useCategories } from "@/hooks/useCategories";
 import { useCategoryWeights } from "@/hooks/useCategoryWeights";
 import { useAnalyze } from "@/hooks/useAnalyze";
@@ -40,8 +45,6 @@ function weightsEqual(
  */
 export interface SettingsContainerProps {
   className?: string;
-  /** Use the fuller "Scoring Config" label instead of "Scoring" — desktop only, where there's room next to the search bar. */
-  expanded?: boolean;
   /** Collapse to icon-only below 400px (label stays as the accessible name) — mobile controls only, where buttons share limited space. */
   iconOnlyOnNarrow?: boolean;
   /** Always render icon-only (label becomes the accessible name) — mobile map view's floating controls. */
@@ -50,7 +53,6 @@ export interface SettingsContainerProps {
 
 export function SettingsContainer({
   className,
-  expanded = false,
   iconOnlyOnNarrow = false,
   iconOnly = false,
 }: SettingsContainerProps = {}) {
@@ -139,17 +141,14 @@ export function SettingsContainer({
     <>
       <Button
         icon={Settings}
-        variant="outline"
-        label={
-          expanded
-            ? t("settings.buttonLabelExpanded", {
-                defaultValue: "Scoring Config",
-              })
-            : t("settings.buttonLabel", { defaultValue: "Scoring" })
-        }
-        title={t("settings.tooltip", { defaultValue: "Settings" })}
+        label={t("settings.buttonLabel", { defaultValue: "Score settings" })}
+        title={t("settings.tooltip", { defaultValue: "Score settings" })}
         iconOnly={iconOnly}
-        ariaLabel={iconOnlyOnNarrow ? t("settings.buttonLabel", { defaultValue: "Scoring" }) : undefined}
+        ariaLabel={
+          iconOnlyOnNarrow
+            ? t("settings.buttonLabel", { defaultValue: "Score settings" })
+            : undefined
+        }
         labelClassName={iconOnlyOnNarrow ? "max-[400px]:hidden" : undefined}
         onClick={() => setIsOpen(true)}
         className={className}

@@ -1,0 +1,19 @@
+# Snyk policy file
+version: v1.25.0
+ignore:
+  SNYK-PYTHON-HTTPX-23352778:
+    - '*':
+        reason: >-
+          Decompression memory exhaustion in httpx@0.29.0. The API only calls
+          its configured upstream services. Fixed upstream but not yet released.
+          Re-check when a patched httpx is published.
+        expires: 2027-01-25T00:00:00.000Z
+        created: 2026-12-26T00:00:00.000Z
+  SNYK-PYTHON-PYPDF-24636147:
+    - '*':
+        reason: >-
+          Memory exhaustion from crafted PDFs in pypdf@7.4.2. Test-only
+          dependency, not installed in the runtime image. Fixed upstream but not
+          yet released. Re-check when a patched pypdf is published.
+        expires: 2027-01-25T00:00:00.000Z
+        created: 2026-12-26T00:00:00.000Z

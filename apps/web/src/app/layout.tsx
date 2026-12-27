@@ -1,15 +1,15 @@
 import { ReactNode } from 'react';
 import type { Metadata, Viewport } from 'next';
-import { Inter } from 'next/font/google';
+import { Plus_Jakarta_Sans } from 'next/font/google';
 import { getLocale } from 'next-intl/server';
 import { primary } from '@/styles/tokens';
 import { getSiteUrl } from '@/lib/siteUrl';
 import '../i18n/globals.css';
 import { ErrorReporter } from '@/components/ErrorReporter/ErrorReporter';
 
-const inter = Inter({
+const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ['latin'],
-  variable: '--font-inter',
+  variable: '--font-plus-jakarta-sans',
 });
 
 export const metadata: Metadata = {
@@ -41,6 +41,9 @@ export const viewport: Viewport = {
   // `background_color` (mirroring this value and `white` respectively) can't
   // import TS and still need the same update by hand if this ever changes.
   themeColor: primary[500],
+  // Lets content extend under the notch / home indicator; surfaces opt in to
+  // the insets with env(safe-area-inset-*) (see .pb-safe / .pt-safe).
+  viewportFit: 'cover',
 };
 
 // Reads the persisted theme choice and sets the `dark` class before React
@@ -52,7 +55,7 @@ const THEME_INIT_SCRIPT = `(function(){try{var s=localStorage.getItem('li-theme'
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const locale = await getLocale();
   return (
-    <html lang={locale} className={inter.variable} suppressHydrationWarning>
+    <html lang={locale} className={plusJakartaSans.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
