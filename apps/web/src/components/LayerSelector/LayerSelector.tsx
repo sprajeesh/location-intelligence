@@ -3,6 +3,9 @@
 import React, { useEffect, useRef } from "react";
 import { Layers, Map, Satellite, Mountain } from "lucide-react";
 import { ToolbarButton } from "@/components/ToolbarButton";
+import { Button } from "@/components/ui/Button";
+import { SURFACE_PANEL_CLASSES } from "@/components/ui/SurfacePanel";
+import { menuItemClasses, MenuItemDot } from "@/components/ui/MenuItem";
 
 export type MapLayerId = "default" | "satellite" | "topo";
 
@@ -69,12 +72,12 @@ export function LayerSelector({ activeLayer, onSelectLayer }: LayerSelectorProps
 
       {isOpen && (
         <div
-          className="
+          className={`
             absolute right-full top-1/2 -translate-y-1/2 mr-2
-            bg-white border border-slate-200
-            rounded-lg shadow-popover py-1 min-w-[120px] z-50
+            ${SURFACE_PANEL_CLASSES.popover}
+            py-1 min-w-[120px] z-50
             animate-in fade-in slide-in-from-right-1 duration-150
-          "
+          `}
           role="menu"
           aria-label="Map layers"
           onClick={(e) => e.stopPropagation()}
@@ -84,28 +87,18 @@ export function LayerSelector({ activeLayer, onSelectLayer }: LayerSelectorProps
             const isActive = activeLayer === layer.id;
 
             return (
-              <button
+              <Button
                 key={layer.id}
+                unstyled
                 onClick={() => handleSelect(layer.id)}
-                type="button"
                 role="menuitem"
                 aria-current={isActive ? "true" : undefined}
-                className={`
-                  w-full flex items-center gap-2 px-3 py-2 text-sm
-                  transition-colors duration-150 focus-ring-inset
-                  ${
-                    isActive
-                      ? "text-primary-600 bg-primary-50 active:bg-primary-100"
-                      : "text-slate-700 hover:text-slate-900 hover:bg-slate-50 active:bg-slate-100"
-                  }
-                `}
+                className={menuItemClasses(isActive)}
               >
                 <LayerIcon size={14} strokeWidth={2} />
                 <span>{layer.label}</span>
-                {isActive && (
-                  <div className="ml-auto w-1.5 h-1.5 rounded-full bg-primary-500" />
-                )}
-              </button>
+                {isActive && <MenuItemDot />}
+              </Button>
             );
           })}
         </div>
