@@ -65,4 +65,6 @@ RUN service postgresql start && \
 
 EXPOSE 5432
 
-CMD ["su", "-", "postgres", "-c", "/usr/lib/postgresql/15/bin/postgres -D /var/lib/postgresql/15/main -c config_file=/etc/postgresql/15/main/postgresql.conf"]
+# The data volume outlives the image, and a rebuild can give `postgres` a
+# different uid, which stops the server ("wrong ownership"). Fix it on start.
+CMD ["sh", "-c", "d=/var/lib/postgresql/15/main; echo \"postgres: data directory owner $(stat -c %u:%g $d), server user $(id -u postgres):$(id -g postgres)\"; chown -R postgres:postgres $d && exec su - postgres -c '/usr/lib/postgresql/15/bin/postgres -D /var/lib/postgresql/15/main -c config_file=/etc/postgresql/15/main/postgresql.conf'"]
