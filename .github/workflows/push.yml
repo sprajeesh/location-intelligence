@@ -156,8 +156,9 @@ jobs:
               df -h / || true
               docker images -a || true
               docker compose -f docker-compose.yml -f docker-compose.prod.yml ps -a || true
-              # Drop errors, SQL and row contents: they can carry user data.
-              docker compose -f docker-compose.yml -f docker-compose.prod.yml logs --no-color --no-log-prefix --tail 50 postgis | grep -vE '^[[:space:]]|(ERROR|DETAIL|STATEMENT|CONTEXT|HINT|QUERY):' || true
+              # Allow-list: only server status and startup failures. Errors, SQL
+              # and row contents can carry user data, so they are not printed.
+              docker compose -f docker-compose.yml -f docker-compose.prod.yml logs --no-color --no-log-prefix --tail 50 postgis | grep -E '^([0-9]{4}-[0-9]{2}-[0-9]{2} .*] (LOG|FATAL|PANIC):  |postgres:|su:|/usr/lib/postgresql/)' | grep -vE '(statement|parameters|duration):' || true
               docker inspect --format '{{json .State.Health}}' "\$(docker compose -f docker-compose.yml -f docker-compose.prod.yml ps -aq postgis)" || true
             }
             trap dump_diagnostics ERR
