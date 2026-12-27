@@ -15,7 +15,7 @@ jobs:
       SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@2d1c1198e79c30cca5c3957b1e3b65ce95b5356e
+        uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
         with:
           persist-credentials: false
 
@@ -23,7 +23,7 @@ jobs:
         uses: pnpm/action-setup@v4
 
       - name: Set up Node.js
-        uses: actions/setup-node@69b2dd252ee5a3ae9d2f38e3b402b037b4c4170c
+        uses: actions/setup-node@680d1e489b82f1243de15bc7665c0007e3c9a860
         with:
           node-version: 24
           cache: "pnpm"
@@ -37,7 +37,7 @@ jobs:
         run: cd apps/web && pnpm install
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v8.1.0
+        uses: astral-sh/setup-uv@v10.0.1
         with:
           enable-cache: true
 
@@ -68,5 +68,4 @@ jobs:
             --exclude=requirements.txt \
             --severity-threshold=high
 
-          snyk test --file=apps/api/requirements.txt --command=/tmp/snyk-venv/bin/python3 --severity-threshold=high
-        continue-on-error: true
+          snyk test --file=apps/api/requirements.txt --command=/tmp/snyk-venv/bin/python3 --policy-path=apps/api --severity-threshold=high
