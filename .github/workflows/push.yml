@@ -146,6 +146,23 @@ jobs:
             echo "==> Writing .env"
             printf '%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n' "$DB_USER_B64" "$DB_PASSWORD_B64" "$API_SHARED_SECRET_B64" "$REDIS_PASSWORD_B64" "$LINZ_API_KEY_B64" "$CONTACT_RECIPIENT_EMAIL_B64" "$RESEND_API_KEY_B64" "$MAP_CORRECTION_IP_HASH_SECRET_B64" | bash scripts/fetch-secrets.sh .env
 
+            echo "==> Disk usage before the build"
+            df -h / || true
+            docker system df || true
+
+            # This log is public, and is the only view of why a restart failed.
+            dump_diagnostics() {
+              echo "==> Deploy failed: collecting diagnostics"
+              df -h / || true
+              docker images -a || true
+              docker compose -f docker-compose.yml -f docker-compose.prod.yml ps -a || true
+              # Allow-list: only server status and startup failures. Errors, SQL
+              # and row contents can carry user data, so they are not printed.
+              docker compose -f docker-compose.yml -f docker-compose.prod.yml logs --no-color --no-log-prefix --tail 50 postgis | grep -E '^([0-9]{4}-[0-9]{2}-[0-9]{2} .*] (LOG|FATAL|PANIC):  |postgres:|su:|/usr/lib/postgresql/)' | grep -vE '(statement|parameters|duration):' || true
+              docker inspect --format '{{json .State.Health}}' "\$(docker compose -f docker-compose.yml -f docker-compose.prod.yml ps -aq postgis)" || true
+            }
+            trap dump_diagnostics ERR
+
             echo "==> Rebuilding and restarting all services"
             docker compose -f docker-compose.yml -f docker-compose.prod.yml pull --quiet || true
             docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build --remove-orphans
@@ -204,6 +221,15 @@ jobs:
             check_osrm "driving" 5000
             check_osrm "walking" 5001
             check_osrm "cycling" 5002
+
+            # Only reached once every check above passed. Pruning any earlier
+            # could delete the previous postgis image (the rollback) or the
+            # build cache (forcing a full rebuild). Never add --volumes: the
+            # volumes hold the database.
+            echo "==> Freeing disk space"
+            docker image prune -f || echo "warning: image prune failed"
+            docker builder prune -f --filter until=24h || echo "warning: build cache prune failed"
+            df -h / || true
           REMOTE
 
   # ───────────────────────────────────────────────────────────────────────────
