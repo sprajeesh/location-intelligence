@@ -62,6 +62,34 @@ export type CategoryId =
   | 'food_and_drink'
 
 /**
+ * One criterion contributing to a facility type's explanation, e.g. "Schools
+ * within 1.0 km". `satisfied` is null when the facility type wasn't checked
+ * at all (unknown), distinct from `false` (checked, not met).
+ */
+export interface FacilityCriterion {
+  label: string
+  satisfied: boolean | null
+  detail: string
+}
+
+/**
+ * A facility type's (or category's) share of its parent's weight, and the
+ * score it contributed with that weight — renormalized over the members that
+ * were actually scored (not_checked members report weightPct 0, score null).
+ */
+export interface FacilityContribution {
+  facilityType: string
+  weightPct: number
+  score: number | null
+}
+
+export interface CategoryContribution {
+  category: CategoryId
+  weightPct: number
+  score: number | null
+}
+
+/**
  * Score breakdown for a single facility type (e.g. schools, bus_stops)
  * within a category.
  */
@@ -72,6 +100,12 @@ export interface FacilityScoreResult {
   nearestDistanceKm: number | null
   count: number
   explanation: string
+  criteria: FacilityCriterion[]
+  proximityScore: number | null
+  densityScore: number | null
+  proximityWeight: number | null
+  densityWeight: number | null
+  leg: 'walk' | 'drive' | null
 }
 
 /**
@@ -83,6 +117,7 @@ export interface CategoryScoreResult {
   status: FacilityStatus
   score: number | null
   facilities: FacilityScoreResult[]
+  contribution: FacilityContribution[]
 }
 
 /**
@@ -92,6 +127,7 @@ export interface ScoreResult {
   overall: number | null
   coverage: string // e.g., "4/5" — count of scored categories / total categories
   categories: CategoryScoreResult[]
+  contribution: CategoryContribution[]
 }
 
 /**
@@ -140,4 +176,50 @@ export interface RouteOption {
 export interface RouteResult {
   routes: RouteOption[]
   fallback?: boolean
+}
+
+/** Why a facility is being reported as closed or wrong (POST /map-corrections, remove). */
+export type MapCorrectionReason = 'closed' | 'not_found' | 'other'
+
+/** POST /api/map-corrections body. Mirrors the API's MapCorrectionRequest (camelCase). */
+export type MapCorrectionRequest =
+  | {
+      correctionType: 'add'
+      facilityType: string
+      lat: number
+      lon: number
+      name?: string
+      address?: string
+      reporterEmail?: string
+      website: string
+    }
+  | {
+      correctionType: 'remove'
+      targetOsmId: string
+      facilityType: string
+      lat: number
+      lon: number
+      reason: MapCorrectionReason
+      website: string
+    }
+
+/** The facility a remove correction is about: its OSM element plus the type and point the API stores with it. */
+export interface MapCorrectionRemoveTarget {
+  targetOsmId: string
+  facilityType: string
+  lat: number
+  lon: number
+  /** Display name for the form. Not sent. */
+  name: string
+}
+
+/** 202 body: stored as pending, or merged into a pending report. */
+export interface MapCorrectionPendingBody {
+  id: string
+  status: 'pending'
+}
+
+/** 200 body: nothing stored because the map already agrees with the report. */
+export interface MapCorrectionNoopBody {
+  status: 'already_mapped' | 'already_removed'
 }

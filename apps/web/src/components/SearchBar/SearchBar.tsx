@@ -1,10 +1,14 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useId } from "react";
+import React, { type ReactNode, useState, useRef, useEffect, useId } from "react";
 import { useTranslations } from "next-intl";
 import { Search, X } from "lucide-react";
 import type { AddressResult } from "@/types/api";
 import { AddressSuggestionList } from "@/components/ui/AddressSuggestionList";
+import { IconButton } from "@/components/ui/IconButton";
+import { Input } from "@/components/ui/Input";
+import { Spinner } from "@/components/ui/Spinner";
+import { SURFACE_PANEL_CLASSES } from "@/components/ui/SurfacePanel";
 
 interface SearchBarProps {
   query: string;
@@ -14,6 +18,8 @@ interface SearchBarProps {
   onQueryChange: (value: string) => void;
   onSelectAddress: (address: AddressResult) => void;
   onClear: () => void;
+  /** Mobile-only control rendered inside the field's left edge (the menu). */
+  leading?: ReactNode;
 }
 
 export function SearchBar({
@@ -24,6 +30,7 @@ export function SearchBar({
   onQueryChange,
   onSelectAddress,
   onClear,
+  leading,
 }: SearchBarProps) {
   const t = useTranslations();
 
@@ -90,6 +97,15 @@ export function SearchBar({
     }
   };
 
+  // Mobile lens: submit the highlighted (else top) suggestion; with none yet,
+  // just put the caret back in the field.
+  const handleLensClick = () => {
+    const target =
+      suggestions[highlightedIndex ?? 0];
+    if (target) selectSuggestion(target);
+    else inputRef.current?.focus();
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (!isDropdownOpen || suggestions.length === 0) {
       if (e.key === "Enter") e.preventDefault();
@@ -127,14 +143,17 @@ export function SearchBar({
   return (
     <div ref={dropdownRef} className="relative">
       <div className="relative flex items-center gap-2">
-        <div className="absolute left-3 pointer-events-none flex items-center justify-center">
+        {leading && (
+          <div className="absolute left-1 z-10 md:hidden">{leading}</div>
+        )}
+        <div className="absolute left-3 pointer-events-none flex items-center justify-center max-md:hidden">
           <Search className="w-5 h-5 text-slate-400" aria-hidden="true" />
         </div>
 
         <label htmlFor={inputId} className="sr-only">
           Search address
         </label>
-        <input
+        <Input
           id={inputId}
           ref={inputRef}
           type="text"
@@ -151,32 +170,41 @@ export function SearchBar({
               ? `search-option-${highlightedIndex}`
               : undefined
           }
-          className="w-full bg-white border border-slate-300 rounded-lg py-2.5 pl-10 pr-10 text-sm text-slate-900 placeholder-slate-400 transition-all duration-150 hover:border-slate-400 focus-ring-flush"
+          size="lg"
+          className={`w-full pl-10 pr-10 ${leading ? "max-md:pl-12" : "max-md:pl-3"} ${query ? "max-md:pr-24" : "max-md:pr-12"}`}
         />
 
-        {query && !isLoading && (
-          <button
-            onClick={onClear}
-            className="absolute right-3 p-1 text-slate-400 hover:text-slate-600 transition-colors duration-150 active:scale-[0.97] active:text-slate-700"
-            aria-label="Clear search"
-            type="button"
-            title="Close"
-          >
-            <X className="w-4 h-4" aria-hidden="true" />
-          </button>
-        )}
-
-        {isLoading && (
-          <div className="absolute right-3 flex items-center justify-center">
-            <div className="w-4 h-4 border-2 border-slate-200 border-t-primary-500 rounded-full animate-spin" />
-          </div>
-        )}
+        <div className="absolute right-3 max-md:right-1 flex items-center">
+          <IconButton
+            icon={Search}
+            variant="plain"
+            onClick={handleLensClick}
+            className="md:hidden text-slate-400 hover:text-slate-600 active:text-slate-700"
+            label={t("search.lens")}
+          />
+          {query && !isLoading && (
+            <IconButton
+              icon={X}
+              size="sm"
+              variant="plain"
+              onClick={onClear}
+              className="text-slate-400 hover:text-slate-600 active:text-slate-700"
+              label={t("search.clear")}
+              title={t("search.clear")}
+            />
+          )}
+          {isLoading && (
+            <div className="flex items-center justify-center max-md:w-11 max-md:h-11">
+              <Spinner size="sm" />
+            </div>
+          )}
+        </div>
       </div>
 
       {isDropdownOpen && (
         <AddressSuggestionList
           id={dropdownId}
-          className="absolute top-full left-0 right-0 mt-2 bg-white border border-slate-200 rounded-lg shadow-popover z-50 overflow-hidden"
+          className={`absolute top-full left-0 right-0 mt-2 z-50 overflow-hidden ${SURFACE_PANEL_CLASSES.popover}`}
           items={suggestions.map((suggestion, index) => ({
             key: `${suggestion.lat}-${suggestion.lon}`,
             id: `search-option-${index}`,
