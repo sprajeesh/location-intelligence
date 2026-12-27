@@ -5,15 +5,17 @@
  */
 
 import {
-  AddressResult,
   AnalyzeResponse,
   CategoryId,
   Category,
   FacilityStatus,
   RouteResult,
+  MapCorrectionRequest,
   RouteTransportMode,
 } from "@/types/api";
 import type { ParcelFeature } from "@/types/parcel";
+import { stripQuery } from "@/lib/errorReporting";
+import { trackedFetch } from "@/lib/trackedFetch";
 
 /**
  * Base URL for API calls. Uses NEXT_PUBLIC_API_URL if set,
@@ -43,23 +45,29 @@ export class ApiError extends Error {
 }
 
 /**
- * Generic fetch wrapper with error handling.
+ * Generic fetch wrapper with error handling. `correlationId` is the user action this
+ * call belongs to (see lib/tracing.ts).
  */
 async function fetchJson<T>(
   endpoint: string,
   options: RequestInit = {},
+  correlationId?: string,
 ): Promise<T> {
   const baseUrl = getBaseUrl();
   const url = `${baseUrl}/api${endpoint}`;
 
   try {
-    const response = await fetch(url, {
-      headers: {
-        "Content-Type": "application/json",
-        ...options.headers,
+    const response = await trackedFetch(
+      url,
+      {
+        ...options,
+        headers: {
+          "Content-Type": "application/json",
+          ...options.headers,
+        },
       },
-      ...options,
-    });
+      correlationId,
+    );
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
@@ -76,29 +84,14 @@ async function fetchJson<T>(
       throw error;
     }
 
-    // Network or parsing error
+    // Network or parsing error. The query string is dropped from the message because
+    // search endpoints carry the typed address in it.
     const message =
       error instanceof Error ? error.message : "Unknown error occurred";
-    throw new ApiError(0, `Failed to fetch ${endpoint}: ${message}`, error);
+    throw new ApiError(0, `Failed to fetch ${stripQuery(endpoint)}: ${message}`, error);
   }
 }
 
-/**
- * Search for addresses by query string.
- * Calls GET /api/search/address?q=...
- *
- * @param q - Search query (e.g., "123 Queen St, Auckland")
- * @returns Array of address suggestions
- * @throws ApiError on network or server error
- */
-export async function searchAddress(q: string): Promise<AddressResult[]> {
-  if (!q.trim()) {
-    return [];
-  }
-
-  const endpoint = `/search/address?q=${encodeURIComponent(q)}`;
-  return fetchJson<AddressResult[]>(endpoint, { method: "GET" });
-}
 
 /**
  * Request for location analysis.
@@ -127,6 +120,24 @@ export interface AnalyzeRequest {
  * (and normalizeAnalyzeResponse below) are the only place in the app that
  * ever touches the snake_case field names.
  */
+interface WireFacilityCriterion {
+  label: string;
+  satisfied: boolean | null;
+  detail: string;
+}
+
+interface WireFacilityContribution {
+  facility_type: string;
+  weight_pct: number;
+  score: number | null;
+}
+
+interface WireCategoryContribution {
+  category: CategoryId;
+  weight_pct: number;
+  score: number | null;
+}
+
 interface WireFacilityScoreResult {
   facility_type: string;
   status: FacilityStatus;
@@ -134,6 +145,12 @@ interface WireFacilityScoreResult {
   nearest_distance_km: number | null;
   count: number;
   explanation: string;
+  criteria: WireFacilityCriterion[];
+  proximity_score: number | null;
+  density_score: number | null;
+  proximity_weight: number | null;
+  density_weight: number | null;
+  leg: 'walk' | 'drive' | null;
 }
 
 interface WireCategoryScoreResult {
@@ -141,12 +158,14 @@ interface WireCategoryScoreResult {
   status: FacilityStatus;
   score: number | null;
   facilities: WireFacilityScoreResult[];
+  contribution: WireFacilityContribution[];
 }
 
 interface WireScoreResult {
   overall: number | null;
   coverage: string;
   categories: WireCategoryScoreResult[];
+  contribution: WireCategoryContribution[];
 }
 
 interface WireAnalyzeResponse extends Omit<AnalyzeResponse, "score"> {
@@ -212,7 +231,27 @@ export function normalizeAnalyzeResponse(
           nearestDistanceKm: f.nearest_distance_km,
           count: f.count,
           explanation: f.explanation,
+          criteria: f.criteria.map((c) => ({
+            label: c.label,
+            satisfied: c.satisfied,
+            detail: c.detail,
+          })),
+          proximityScore: f.proximity_score,
+          densityScore: f.density_score,
+          proximityWeight: f.proximity_weight,
+          densityWeight: f.density_weight,
+          leg: f.leg,
         })),
+        contribution: cat.contribution.map((c) => ({
+          facilityType: c.facility_type,
+          weightPct: c.weight_pct,
+          score: c.score,
+        })),
+      })),
+      contribution: raw.score.contribution.map((c) => ({
+        category: c.category,
+        weightPct: c.weight_pct,
+        score: c.score,
       })),
     },
   };
@@ -228,11 +267,13 @@ export function normalizeAnalyzeResponse(
  */
 export async function analyzeLocation(
   request: AnalyzeRequest,
+  correlationId?: string,
 ): Promise<AnalyzeResponse> {
-  const raw = await fetchJson<WireAnalyzeResponse>("/location/analyze", {
-    method: "POST",
-    body: JSON.stringify(request),
-  });
+  const raw = await fetchJson<WireAnalyzeResponse>(
+    "/location/analyze",
+    { method: "POST", body: JSON.stringify(request) },
+    correlationId,
+  );
   return normalizeAnalyzeResponse(raw);
 }
 
@@ -256,6 +297,44 @@ export async function getCategoryWeights(): Promise<Record<string, number>> {
   return fetchJson<Record<string, number>>("/category-weights", { method: "GET" });
 }
 
+/** What POST /api/map-corrections returned. The caller maps the status to a UI outcome. */
+export interface MapCorrectionResult {
+  status: number;
+  body: unknown;
+  /** Seconds to wait, from the Retry-After header on a 429. */
+  retryAfterSeconds?: number;
+}
+
+/**
+ * Submit a map correction (add a missing place, or remove a closed one).
+ * Calls POST /api/map-corrections. Non-2xx responses are returned, not thrown, so the
+ * caller can show the API's field errors and rate-limit wait. Network errors are rethrown.
+ *
+ * The body can hold a reporter email. It goes only in the request, never in an error
+ * or log: trackedFetch reports the endpoint and status alone.
+ */
+export async function submitMapCorrection(
+  payload: MapCorrectionRequest,
+  correlationId: string,
+): Promise<MapCorrectionResult> {
+  const response = await trackedFetch(
+    `${getBaseUrl()}/api/map-corrections`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    },
+    correlationId,
+  );
+  const body: unknown = await response.json().catch(() => null);
+  const retryAfter = Number(response.headers.get("Retry-After"));
+  return {
+    status: response.status,
+    body,
+    retryAfterSeconds: Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined,
+  };
+}
+
 /**
  * Fetch a route between two points from OSRM via BFF proxy.
  * Returns up to 3 route alternatives with turn-by-turn steps.
@@ -269,6 +348,7 @@ export async function fetchRoute(
   toLat: number,
   toLon: number,
   mode: RouteTransportMode = "driving",
+  correlationId?: string,
 ): Promise<RouteResult> {
   const params = new URLSearchParams({
     fromLat: String(fromLat),
@@ -277,7 +357,11 @@ export async function fetchRoute(
     toLon: String(toLon),
     mode,
   });
-  const raw = await fetchJson<WireRouteResult>(`/route?${params}`, { method: "GET" });
+  const raw = await fetchJson<WireRouteResult>(
+    `/route?${params}`,
+    { method: "GET" },
+    correlationId,
+  );
   return normalizeRouteResult(raw);
 }
 
@@ -293,16 +377,92 @@ export async function fetchRoute(
 export async function fetchParcelAtPoint(
   lat: number,
   lon: number,
+  correlationId?: string,
 ): Promise<ParcelFeature | null> {
   const params = new URLSearchParams({ lat: String(lat), lon: String(lon) });
   try {
-    return await fetchJson<ParcelFeature>(`/parcels?${params}`, {
-      method: "GET",
-    });
+    return await fetchJson<ParcelFeature>(
+      `/parcels?${params}`,
+      { method: "GET" },
+      correlationId,
+    );
   } catch (error) {
     if (error instanceof ApiError && error.statusCode === 404) {
       return null;
     }
     throw error;
   }
+}
+
+/**
+ * Report jobs (async PDF). POST /api/reports starts a background job,
+ * GET /api/reports/{id} reports its status, and
+ * GET /api/reports/{id}/download returns the PDF once `ready`.
+ */
+export type ReportJobState = "queued" | "running" | "ready" | "failed";
+
+export interface ReportJobStatus {
+  jobId: string;
+  status: ReportJobState;
+  error?: string | null;
+  expiresAt?: string | null;
+  filename?: string | null;
+}
+
+/** Same body as analyzeLocation: the report covers the same analysis. */
+export type ReportRequest = AnalyzeRequest;
+
+export async function createReport(
+  request: ReportRequest,
+  correlationId?: string,
+): Promise<Pick<ReportJobStatus, "jobId" | "status">> {
+  return fetchJson(
+    "/reports",
+    { method: "POST", body: JSON.stringify(request) },
+    correlationId,
+  );
+}
+
+export async function getReportStatus(
+  jobId: string,
+  correlationId?: string,
+): Promise<ReportJobStatus> {
+  return fetchJson<ReportJobStatus>(
+    `/reports/${encodeURIComponent(jobId)}`,
+    { method: "GET" },
+    correlationId,
+  );
+}
+
+/** Parses the filename out of a Content-Disposition header, if present. */
+export function filenameFromContentDisposition(header: string | null): string | null {
+  const match = header?.match(/filename="?([^";]+)"?/i);
+  return match?.[1] ?? null;
+}
+
+export async function downloadReport(
+  jobId: string,
+  correlationId?: string,
+): Promise<{ blob: Blob; filename: string }> {
+  const url = `${getBaseUrl()}/api/reports/${encodeURIComponent(jobId)}/download`;
+  let response: Response;
+  try {
+    response = await trackedFetch(url, {}, correlationId);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error occurred";
+    throw new ApiError(0, `Failed to fetch report download: ${message}`, error);
+  }
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new ApiError(
+      response.status,
+      errorData.error || `API error: ${response.status} ${response.statusText}`,
+    );
+  }
+  return {
+    blob: await response.blob(),
+    filename:
+      filenameFromContentDisposition(response.headers.get("content-disposition")) ??
+      "intelligence-report.pdf",
+  };
 }
