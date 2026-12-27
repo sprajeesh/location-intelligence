@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.16.1](https://github.com/sprajeesh/location-intelligence/compare/api@v0.16.0...api@v0.16.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **api:** clear Snyk high-severity findings ([#462](https://github.com/sprajeesh/location-intelligence/issues/462)) ([c477235](https://github.com/sprajeesh/location-intelligence/commit/c4772351f98a2d5bd7c1b2c94dab0514cb4d7168))
+
+
+### Documentation
+
+* **api:** record first POI snapshot workflow run ([#459](https://github.com/sprajeesh/location-intelligence/issues/459)) ([24aacdf](https://github.com/sprajeesh/location-intelligence/commit/24aacdf0621137fb3be3edb4f1ee78c76ee24ffd))
+
+## [0.16.0](https://github.com/sprajeesh/location-intelligence/compare/api@v0.15.1...api@v0.16.0) (2026-11-09)
+
+
+### Features
+
+* **api:** serve facility categories from a local OSM POI snapshot ([#456](https://github.com/sprajeesh/location-intelligence/issues/456)) ([7734180](https://github.com/sprajeesh/location-intelligence/commit/77341803afdf3c67ea8d3d46879b40ba88537952))
+
+
+### Bug Fixes
+
+* **api:** pin pypdf to 6.21.4 to clear Snyk high-severity findings ([#455](https://github.com/sprajeesh/location-intelligence/issues/455)) ([bb8085c](https://github.com/sprajeesh/location-intelligence/commit/bb8085cf3f31f9454de82eefffc973a35dc83ef9))
+
 ## [0.15.1](https://github.com/sprajeesh/location-intelligence/compare/api@v0.15.0...api@v0.15.1) (2026-10-24)
 
 

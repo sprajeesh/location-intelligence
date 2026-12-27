@@ -7,10 +7,10 @@ import fakeredis.aioredis as fakeredis
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
-from fastapi_limiter import FastAPILimiter
 from pypdf import PdfReader
 
 from app.api.concurrency import InFlightLimiter
+from app.api.rate_limit import RateLimitStore
 from app.config.settings import get_settings
 from app.main import create_app
 from app.repositories.report_jobs import ReportJobStore
@@ -26,7 +26,7 @@ def _build_client(redis_client, max_in_flight: int = 2):
     application = create_app()
     application.dependency_overrides[get_settings] = override_settings
     scoring_config = build_test_scoring_config()
-    FastAPILimiter.redis = None  # rate limiting off; covered in test_rate_limit
+    RateLimitStore.redis = None  # rate limiting off; covered in test_rate_limit
     with (
         # Never touch a real Redis (a dev machine may have one running): its
         # persisted rate-limit counters would make these tests order-dependent.
