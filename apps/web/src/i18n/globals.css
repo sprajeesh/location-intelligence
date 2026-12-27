@@ -1,6 +1,5 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@config "../../tailwind.config.ts";
 
 /* Color scales as CSS variables, "R G B" triplets (no rgb() wrapper) so
    tailwind.config.ts can compose them as rgb(var(--x) / <alpha-value>) and
@@ -13,22 +12,23 @@
    directly) without touching individual components.
 
    Light values mirror apps/web/src/styles/tokens.ts (source of truth for
-   brand hex). Dark values: primary/info swap to a teal accent per product
-   spec; success/warning/error/slate keep their hue but invert shade role
-   (50<->900, 100<->800, ...) so light-mode-light backgrounds/dark-text
-   pairs become dark backgrounds/light-text and stay legible. */
+   brand hex). Dark values: primary/info keep the same hue but are re-centered
+   brighter for contrast against a dark surface; success/warning/error/slate
+   keep their hue but invert shade role (50<->900, 100<->800, ...) so
+   light-mode-light backgrounds/dark-text pairs become dark
+   backgrounds/light-text and stay legible. */
 :root {
-  --color-primary-50: 239 245 255;
-  --color-primary-100: 219 233 255;
-  --color-primary-200: 184 210 255;
-  --color-primary-300: 138 180 255;
-  --color-primary-400: 83 137 255;
-  --color-primary-500: 11 92 255;
-  --color-primary-600: 0 68 219;
-  --color-primary-700: 0 54 173;
-  --color-primary-800: 0 44 135;
-  --color-primary-900: 1 37 107;
-  --color-primary-950: 1 22 66;
+  --color-primary-50: 232 249 255;
+  --color-primary-100: 202 241 255;
+  --color-primary-200: 151 228 255;
+  --color-primary-300: 83 211 255;
+  --color-primary-400: 3 190 255;
+  --color-primary-500: 0 113 152;
+  --color-primary-600: 0 93 125;
+  --color-primary-700: 0 73 99;
+  --color-primary-800: 0 57 77;
+  --color-primary-900: 0 46 62;
+  --color-primary-950: 0 28 38;
 
   --color-success-50: 236 253 243;
   --color-success-100: 209 250 223;
@@ -75,6 +75,7 @@
   --color-slate-900: 15 23 42;
 
   --color-ink: 0 5 61;
+  --color-heading: 18 131 127;
   --color-white: 255 255 255;
 
   /* Legacy aliases for a few pre-Tailwind-scale consumers (Leaflet inline
@@ -85,21 +86,22 @@
   --color-neutral-900: var(--color-slate-900);
 }
 
-/* Dark accent is a distinct teal (not a darkened blue) per product spec.
+/* Dark primary/info reuse the light-mode hue, re-centered brighter (not a
+   simple darkened blue) for contrast against a dark surface.
    success/warning/error/slate mirror shade roles: 50<->900, 100<->800,
    200<->700, 300<->600, 400<->500. */
 :root.dark {
-  --color-primary-50: 240 253 250;
-  --color-primary-100: 204 251 241;
-  --color-primary-200: 153 246 228;
-  --color-primary-300: 94 234 212;
-  --color-primary-400: 45 212 191;
-  --color-primary-500: 20 184 166;
-  --color-primary-600: 13 148 136;
-  --color-primary-700: 15 118 110;
-  --color-primary-800: 17 94 89;
-  --color-primary-900: 19 78 74;
-  --color-primary-950: 4 47 46;
+  --color-primary-50: 238 251 255;
+  --color-primary-100: 200 241 255;
+  --color-primary-200: 144 227 255;
+  --color-primary-300: 73 208 255;
+  --color-primary-400: 2 190 255;
+  --color-primary-500: 0 152 204;
+  --color-primary-600: 0 120 161;
+  --color-primary-700: 0 99 133;
+  --color-primary-800: 0 83 111;
+  --color-primary-900: 0 72 97;
+  --color-primary-950: 0 38 51;
 
   --color-success-50: 6 78 59;
   --color-success-100: 6 95 70;
@@ -146,16 +148,41 @@
   --color-slate-900: 248 250 252;
 
   --color-ink: 237 237 237;
+  --color-heading: 24 177 171;
   --color-white: 44 44 46;
 }
 
-* {
-  @apply m-0 p-0 box-border;
+/* Tailwind v3 defaulted every border to slate-200; v4 defaults to currentColor.
+   Restore the v3 default so bare `border` classes keep their look.
+   Everything here sits in the base layer: unlayered rules beat utilities in
+   v4's cascade, which would make the padding and margin utilities stop applying. */
+@layer base {
+  * {
+    @apply m-0 p-0 box-border;
+  }
+
+  *,
+  ::before,
+  ::after,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: rgb(var(--color-slate-200));
+  }
+
+  /* v3's preflight pointed buttons at the hand cursor; v4 drops that. */
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  :disabled {
+    cursor: default;
+  }
 }
 
 html {
   font-family:
-    var(--font-inter),
+    var(--font-plus-jakarta-sans),
     system-ui,
     -apple-system,
     sans-serif;
@@ -164,7 +191,16 @@ html {
 
 body {
   @apply bg-white text-ink;
-  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  @apply text-heading;
 }
 
 /* Single global keyboard-only focus indicator. Uses `outline` (not Tailwind's
@@ -220,7 +256,18 @@ body {
 }
 
 .leaflet-control-attribution {
-  @apply bg-white/80 text-slate-500 backdrop-blur-sm;
+  @apply bg-white/80 text-slate-500 backdrop-blur-xs;
+}
+
+/* Below md the sheet's gap sets the offset, so the scale bar sits flush in it.
+   Leaflet's .leaflet-bottom/.leaflet-left .leaflet-control rules outrank a
+   bare .leaflet-control-scale, hence the extra selector. */
+@media (max-width: 767px) {
+  .leaflet-bottom .leaflet-control.leaflet-control-scale {
+    margin-bottom: 0;
+    margin-left: 0;
+    border: none;
+  }
 }
 
 /* Leaflet's own popup/scale chrome ships hardcoded white/black inline CSS
@@ -235,6 +282,15 @@ body {
 }
 
 @layer utilities {
+  /* Safe-area insets (notch / iOS home indicator). Need viewportFit: 'cover'. */
+  .pt-safe {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
   .transition-smooth {
     @apply transition-all duration-200 ease-in-out;
   }

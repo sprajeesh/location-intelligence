@@ -6,9 +6,15 @@ import { formatScoreValue, getScoreColorClass } from "@/utils/scoreDisplay";
 export interface ScoreRingProps {
   score: number | null;
   size?: number; // px diameter
+  /** Overridable so callers on a light background (e.g. ScoreExplainModal's hero) aren't stuck with white text. */
+  scoreClassName?: string;
+  unitClassName?: string;
+  trackClassName?: string;
 }
 
-const STROKE_WIDTH = 10;
+// Full 10px stroke from 120px up; thinner on small rings so they don't look heavy.
+const strokeWidthFor = (size: number) =>
+  Math.min(10, Math.max(6, Math.round(size / 12)));
 const REVEAL_DURATION_MS = 1000;
 
 function easeOutCubic(t: number) {
@@ -33,8 +39,15 @@ function prefersReducedMotion() {
  * number animate together from 0 up to the target, driven by a single
  * eased progress value so they never fall out of sync.
  */
-export function ScoreRing({ score, size = 144 }: ScoreRingProps) {
-  const radius = (size - STROKE_WIDTH) / 2;
+export function ScoreRing({
+  score,
+  size = 144,
+  scoreClassName = "text-4xl font-bold text-white tabular-nums",
+  unitClassName = "text-xs font-medium text-white/70",
+  trackClassName = "stroke-white/25",
+}: ScoreRingProps) {
+  const strokeWidth = strokeWidthFor(size);
+  const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const clamped = score === null ? 0 : Math.max(0, Math.min(100, score));
   const center = size / 2;
@@ -84,15 +97,15 @@ export function ScoreRing({ score, size = 144 }: ScoreRingProps) {
           cx={center}
           cy={center}
           r={radius}
-          strokeWidth={STROKE_WIDTH}
+          strokeWidth={strokeWidth}
           fill="none"
-          className="stroke-white/25"
+          className={trackClassName}
         />
         <circle
           cx={center}
           cy={center}
           r={radius}
-          strokeWidth={STROKE_WIDTH}
+          strokeWidth={strokeWidth}
           fill="none"
           stroke="currentColor"
           strokeLinecap="round"
@@ -102,10 +115,10 @@ export function ScoreRing({ score, size = 144 }: ScoreRingProps) {
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="text-4xl font-bold text-white tabular-nums">
+        <span className={scoreClassName}>
           {formatScoreValue(score === null ? null : displayScore)}
         </span>
-        <span className="text-xs font-medium text-white/70">/100</span>
+        <span className={unitClassName}>/100</span>
       </div>
     </div>
   );
