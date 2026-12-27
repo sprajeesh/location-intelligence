@@ -1,10 +1,24 @@
 import { render, screen } from '@testing-library/react';
 import { HomeContainer } from './HomeContainer';
+import { MAP_EDGE_GAP_PX } from '@/components/ResultsSheet/ResultsSheet';
 
 jest.mock('@/store');
 jest.mock('@/hooks/useAddressSearch');
+jest.mock('@/hooks/useIsDesktop');
+jest.mock('@/hooks/useAnalyzeCategories', () => ({ useAnalyzeCategories: () => ['schools'] }));
+jest.mock('@/hooks/useAnalyzeCategoryWeights', () => ({ useAnalyzeCategoryWeights: () => ({ schools: 1 }) }));
+jest.mock('@/hooks/useReportAction', () => ({
+  useReportAction: () => ({
+    generating: false,
+    ready: false,
+    disabled: true,
+    onClick: jest.fn(),
+  }),
+}));
 jest.mock('@/containers/SearchContainer', () => ({
-  SearchContainer: () => <div data-testid="search-container-mock" />,
+  SearchContainer: ({ leading }: { leading?: React.ReactNode }) => (
+    <div data-testid="search-container-mock">{leading}</div>
+  ),
 }));
 jest.mock('@/containers/AnalysisContainer', () => ({
   AnalysisContainer: () => <div data-testid="analysis-container-mock" />,
@@ -12,8 +26,21 @@ jest.mock('@/containers/AnalysisContainer', () => ({
 jest.mock('@/containers/MapContainer', () => ({
   MapContainerDynamic: () => <div data-testid="map-container-mock" />,
 }));
+jest.mock('@/components/MobileMenu', () => ({
+  MobileMenu: () => <div data-testid="mobile-menu-mock" />,
+}));
 jest.mock('@/containers/SettingsContainer', () => ({
   SettingsContainer: () => <div data-testid="settings-container-mock" />,
+}));
+jest.mock('@/components/ReportButton', () => ({
+  ReportButton: () => <button data-testid="report-button-mock">Report</button>,
+}));
+jest.mock('@/components/ThemeToggle', () => ({
+  ThemeToggle: () => <div data-testid="theme-toggle-mock" />,
+}));
+jest.mock('next-intl', () => ({
+  useLocale: () => 'en',
+  useTranslations: () => (_key: string, opts?: { defaultValue?: string }) => opts?.defaultValue ?? _key,
 }));
 jest.mock('@/components/PanelCollapseButton/PanelCollapseButton', () => ({
   __esModule: true,
@@ -30,9 +57,11 @@ jest.mock('@/components/PanelCollapseButton/PanelCollapseButton', () => ({
 
 import { useLocationStore } from '@/store';
 import { useAddressSearch } from '@/hooks/useAddressSearch';
+import { useIsDesktop } from '@/hooks/useIsDesktop';
 
 const mockUseLocationStore = useLocationStore as jest.MockedFunction<typeof useLocationStore>;
 const mockUseAddressSearch = useAddressSearch as jest.MockedFunction<typeof useAddressSearch>;
+const mockUseIsDesktop = useIsDesktop as jest.MockedFunction<typeof useIsDesktop>;
 
 const MOCK_ADDRESS = { displayName: '123 Main St, Auckland', lat: -36.85, lon: 174.76 };
 
@@ -42,6 +71,9 @@ const makeStoreState = (overrides = {}) => ({
   isPanelCollapsed: false,
   togglePanelCollapsed: jest.fn(),
   setPanelCollapsed: jest.fn(),
+  sheetSnap: 'half',
+  setSheetSnap: jest.fn(),
+  setMapBottomInsetPx: jest.fn(),
   ...overrides,
 });
 
@@ -86,6 +118,7 @@ describe('HomeContainer', () => {
       isLoading: false,
       error: null,
     });
+    mockUseIsDesktop.mockReturnValue(true); // Default to desktop
   });
 
   describe('Before an address is selected', () => {
@@ -158,6 +191,98 @@ describe('HomeContainer', () => {
     });
   });
 
+  describe('Controls group', () => {
+    it('keeps Theme/Scoring out of the mobile layout (they live in MobileMenu)', () => {
+      mockUseIsDesktop.mockReturnValue(false);
+      mockUseLocationStore.mockReturnValue(makeStoreState({ selectedAddress: MOCK_ADDRESS }));
+      render(<HomeContainer />);
+      expect(screen.queryByTestId('theme-toggle-mock')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('settings-container-mock')).not.toBeInTheDocument();
+      expect(screen.getByTestId('report-button-mock')).toBeInTheDocument();
+    });
+
+    it('renders the language switcher beside Theme/Scoring on desktop', () => {
+      mockUseLocationStore.mockReturnValue(makeStoreState({ selectedAddress: MOCK_ADDRESS }));
+      render(<HomeContainer />);
+      const trigger = screen.getByRole('button', { name: 'footer.language' });
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      const chipGroup = screen.getByTestId('theme-toggle-mock').parentElement as HTMLElement;
+      expect(chipGroup).toContainElement(trigger);
+      expect(chipGroup).toContainElement(screen.getByTestId('settings-container-mock'));
+    });
+
+    it('does not render the language switcher on mobile (it lives in MobileMenu)', () => {
+      mockUseIsDesktop.mockReturnValue(false);
+      mockUseLocationStore.mockReturnValue(makeStoreState({ selectedAddress: MOCK_ADDRESS }));
+      render(<HomeContainer />);
+      expect(screen.queryByRole('button', { name: 'footer.language' })).not.toBeInTheDocument();
+    });
+
+    it('offers the mobile menu without Report before an address is selected', () => {
+      mockUseIsDesktop.mockReturnValue(false);
+      mockUseLocationStore.mockReturnValue(makeStoreState());
+      render(<HomeContainer />);
+      expect(screen.getByTestId('mobile-menu-mock')).toBeInTheDocument();
+      expect(screen.queryByTestId('report-button-mock')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('theme-toggle-mock')).not.toBeInTheDocument();
+    });
+
+    it('floats the search and menu at the top of the map on mobile', () => {
+      mockUseIsDesktop.mockReturnValue(false);
+      mockUseLocationStore.mockReturnValue(makeStoreState({ selectedAddress: MOCK_ADDRESS }));
+      render(<HomeContainer />);
+      const search = screen.getByTestId('search-container-mock');
+      const overlay = search.closest('.absolute.top-0') as HTMLElement;
+      expect(overlay).toHaveClass('pointer-events-none');
+      expect(overlay.querySelector('[data-testid="mobile-menu-mock"]')).not.toBeNull();
+    });
+  });
+
+  describe('Mobile results sheet', () => {
+    beforeEach(() => {
+      mockUseIsDesktop.mockReturnValue(false);
+    });
+
+    it('keeps the map visible and mounts results once, inside the sheet', () => {
+      mockUseLocationStore.mockReturnValue(makeStoreState({ selectedAddress: MOCK_ADDRESS }));
+      render(<HomeContainer />);
+      expect(screen.getByTestId('map-container-mock')).toBeInTheDocument();
+      expect(screen.getAllByTestId('analysis-container-mock')).toHaveLength(1);
+      expect(screen.getAllByTestId('search-container-mock')).toHaveLength(1);
+      const sheet = screen.getByRole('region', { name: 'Results' });
+      expect(sheet).toContainElement(screen.getByTestId('analysis-container-mock'));
+    });
+
+    it('does not render the sheet before an address is selected, or on desktop', () => {
+      mockUseLocationStore.mockReturnValue(makeStoreState());
+      const { unmount } = render(<HomeContainer />);
+      expect(screen.queryByRole('region', { name: 'Results' })).not.toBeInTheDocument();
+      unmount();
+      mockUseIsDesktop.mockReturnValue(true);
+      mockUseLocationStore.mockReturnValue(makeStoreState({ selectedAddress: MOCK_ADDRESS }));
+      render(<HomeContainer />);
+      expect(screen.queryByRole('region', { name: 'Results' })).not.toBeInTheDocument();
+    });
+
+    it('hides the sheet content at peek and reports the sheet height as the map inset', () => {
+      const setMapBottomInsetPx = jest.fn();
+      mockUseLocationStore.mockReturnValue(
+        makeStoreState({ selectedAddress: MOCK_ADDRESS, sheetSnap: 'peek', setMapBottomInsetPx }),
+      );
+      render(<HomeContainer />);
+      expect(screen.getByTestId('analysis-container-mock').parentElement).toHaveAttribute('aria-hidden', 'true');
+      expect(setMapBottomInsetPx).toHaveBeenCalledWith(104 + MAP_EDGE_GAP_PX);
+    });
+
+    it('resets the map inset when leaving the mobile layout', () => {
+      const setMapBottomInsetPx = jest.fn();
+      mockUseIsDesktop.mockReturnValue(true);
+      mockUseLocationStore.mockReturnValue(makeStoreState({ selectedAddress: MOCK_ADDRESS, setMapBottomInsetPx }));
+      render(<HomeContainer />);
+      expect(setMapBottomInsetPx).toHaveBeenCalledWith(0);
+    });
+  });
+
   describe('Map sizing', () => {
     it('gives the map the same flex-resizing wrapper regardless of panel state', () => {
       const { container, rerender } = render(<HomeContainer />);
@@ -227,58 +352,6 @@ describe('HomeContainer', () => {
       const { container } = render(<HomeContainer />);
       const { panelWrapper } = getSlots(container);
       expect(panelWrapper.className).toContain('md:w-[360px]');
-    });
-  });
-
-  describe('Mobile search and view switching regression', () => {
-    it('maintains functionality when toggling between map and scores views on mobile', () => {
-      const mockSetIsMapViewOnMobile = jest.fn();
-      mockUseLocationStore.mockReturnValue(
-        makeStoreState({
-          selectedAddress: MOCK_ADDRESS,
-          isMapViewOnMobile: false,
-          setIsMapViewOnMobile: mockSetIsMapViewOnMobile,
-        })
-      );
-
-      const { rerender } = render(<HomeContainer />);
-
-      // Verify in scores view: search and analysis both in DOM
-      expect(screen.getByTestId('search-container-mock')).toBeInTheDocument();
-      expect(screen.getByTestId('analysis-container-mock')).toBeInTheDocument();
-      expect(screen.getByTestId('map-container-mock')).toBeInTheDocument();
-
-      // Simulate switching to map view (isMapViewOnMobile: true)
-      mockUseLocationStore.mockReturnValue(
-        makeStoreState({
-          selectedAddress: MOCK_ADDRESS,
-          isMapViewOnMobile: true,
-          setIsMapViewOnMobile: mockSetIsMapViewOnMobile,
-        })
-      );
-      rerender(<HomeContainer />);
-
-      // In map view: layout applies "hidden" to panel, but components still in DOM
-      // Map should be present, and floating search bar should exist
-      expect(screen.getByTestId('map-container-mock')).toBeInTheDocument();
-      // Both search containers are in DOM (one hidden, one floating)
-      const searchMocks = screen.getAllByTestId('search-container-mock');
-      expect(searchMocks.length).toBeGreaterThan(0);
-
-      // Simulate switching back to scores view
-      mockUseLocationStore.mockReturnValue(
-        makeStoreState({
-          selectedAddress: MOCK_ADDRESS,
-          isMapViewOnMobile: false,
-          setIsMapViewOnMobile: mockSetIsMapViewOnMobile,
-        })
-      );
-      rerender(<HomeContainer />);
-
-      // Back in scores view: all components accessible
-      expect(screen.getByTestId('search-container-mock')).toBeInTheDocument();
-      expect(screen.getByTestId('analysis-container-mock')).toBeInTheDocument();
-      expect(screen.getByTestId('map-container-mock')).toBeInTheDocument();
     });
   });
 });

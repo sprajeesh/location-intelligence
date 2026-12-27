@@ -2,7 +2,17 @@
 
 import React, { useCallback, useState } from "react";
 import { useMap } from "react-leaflet";
-import { Plus, Minus, Crosshair, Navigation } from "lucide-react";
+import { useTranslations } from "next-intl";
+import {
+  Plus,
+  Minus,
+  Crosshair,
+  Navigation,
+  MapPinOff,
+  MapPinPlus,
+  MoreHorizontal,
+  X,
+} from "lucide-react";
 import { useLocationStore } from "@/store/index";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { ToolbarButton } from "@/components/ToolbarButton";
@@ -18,9 +28,10 @@ export const TILE_LAYER_URLS: Record<MapLayerId, string> = {
 };
 
 export const TILE_LAYER_ATTRIBUTIONS: Record<MapLayerId, string> = {
-  default: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+  default:
+    '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   satellite:
-    'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community',
+    "Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community",
   topo: '&copy; <a href="https://opentopomap.org">OpenTopoMap</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC-BY-SA</a>)',
 };
 
@@ -47,13 +58,21 @@ export function MapToolbarContainer({
   onLayerChange,
 }: MapToolbarContainerProps) {
   const map = useMap();
+  const t = useTranslations("mapCorrection");
   const [isLocating, setIsLocating] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const isDesktop = useIsDesktop();
 
   const selectedAddress = useLocationStore((s) => s.selectedAddress);
   const analysisResult = useLocationStore((s) => s.analysisResult);
   const parcelFeature = useLocationStore((s) => s.parcelFeature);
   const activeRoute = useLocationStore((s) => s.activeRoute);
+  const visibleFacilityIds = useLocationStore((s) => s.visibleFacilityIds);
+  const clearVisibleFacilityIds = useLocationStore(
+    (s) => s.clearVisibleFacilityIds,
+  );
+  const exitNavigation = useLocationStore((s) => s.exitNavigation);
+  const startAddCorrection = useLocationStore((s) => s.startAddCorrection);
 
   const handleZoomIn = useCallback(
     (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -107,7 +126,63 @@ export function MapToolbarContainer({
     [map],
   );
 
+  // Hides every facility marker (the results list keeps its data, so markers
+  // can be shown again). Also exits navigation and clears any open feature
+  // popup so no route line or orphaned card is left on the map. The searched
+  // address pin is separate state and is untouched.
+  const handleRemoveAllMarkers = useCallback(
+    (e: React.MouseEvent<HTMLButtonElement>) => {
+      e.stopPropagation();
+      clearVisibleFacilityIds();
+      exitNavigation();
+    },
+    [clearVisibleFacilityIds, exitNavigation],
+  );
+
   const hasFeatures = (analysisResult?.features?.length ?? 0) > 0;
+  const hasVisibleMarkers = visibleFacilityIds.size > 0;
+
+  const zoomToFeaturesButton = (
+    <ToolbarButton
+      icon={Crosshair}
+      label="Zoom to features"
+      onClick={handleZoomToFeatures}
+      disabled={!hasFeatures}
+    />
+  );
+  const removeMarkersButton = (
+    <ToolbarButton
+      icon={MapPinOff}
+      label="Remove all markers"
+      onClick={handleRemoveAllMarkers}
+      disabled={!hasVisibleMarkers}
+    />
+  );
+  const locateButton = (
+    <ToolbarButton
+      icon={Navigation}
+      label={isLocating ? "Locating..." : "Current location"}
+      onClick={handleCurrentLocation}
+      disabled={isLocating}
+    />
+  );
+  const extraControls = (
+    <>
+      <div className="w-5 h-px bg-slate-200 my-0.5" role="separator" />
+      <ToolbarButton
+        icon={MapPinPlus}
+        label={t("place.button")}
+        onClick={(e) => {
+          e.stopPropagation();
+          startAddCorrection();
+        }}
+      />
+
+      <div className="w-5 h-px bg-slate-200 my-0.5" role="separator" />
+
+      <LayerSelector activeLayer={activeLayer} onSelectLayer={onLayerChange} />
+    </>
+  );
 
   return (
     <SurfacePanel
@@ -121,28 +196,45 @@ export function MapToolbarContainer({
       {isDesktop && (
         <>
           <ToolbarButton icon={Plus} label="Zoom in" onClick={handleZoomIn} />
-          <ToolbarButton icon={Minus} label="Zoom out" onClick={handleZoomOut} />
+          <ToolbarButton
+            icon={Minus}
+            label="Zoom out"
+            onClick={handleZoomOut}
+          />
 
           <div className="w-5 h-px bg-slate-200 my-0.5" role="separator" />
         </>
       )}
 
-      <ToolbarButton
-        icon={Crosshair}
-        label="Zoom to features"
-        onClick={handleZoomToFeatures}
-        disabled={!hasFeatures}
-      />
-      <ToolbarButton
-        icon={Navigation}
-        label={isLocating ? "Locating..." : "Current location"}
-        onClick={handleCurrentLocation}
-        disabled={isLocating}
-      />
-
-      <div className="w-5 h-px bg-slate-200 my-0.5" role="separator" />
-
-      <LayerSelector activeLayer={activeLayer} onSelectLayer={onLayerChange} />
+      {/* Below md only Locate and a "more" toggle show; the rest fold away so
+          the toolbar doesn't cover the map on a phone. */}
+      {isDesktop ? (
+        <>
+          {zoomToFeaturesButton}
+          {removeMarkersButton}
+          {locateButton}
+          {extraControls}
+        </>
+      ) : (
+        <>
+          {locateButton}
+          <ToolbarButton
+            icon={moreOpen ? X : MoreHorizontal}
+            label={moreOpen ? "Fewer map controls" : "More map controls"}
+            onClick={(e) => {
+              e.stopPropagation();
+              setMoreOpen((o) => !o);
+            }}
+          />
+          {moreOpen && (
+            <>
+              {zoomToFeaturesButton}
+              {removeMarkersButton}
+              {extraControls}
+            </>
+          )}
+        </>
+      )}
     </SurfacePanel>
   );
 }
