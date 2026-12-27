@@ -4,11 +4,46 @@ from math import ceil
 
 import redis.exceptions
 from fastapi import HTTPException, Request, Response
-from fastapi_limiter import FastAPILimiter
+from redis.asyncio import Redis
 
 from app.logging_config import exception_fields
 
 logger = logging.getLogger(__name__)
+
+# Fixed-window counter, run atomically in Redis. Returns 0 when the request is
+# allowed, else the milliseconds left in the window. Adapted from
+# fastapi-limiter 0.1.6 (Apache-2.0).
+_LUA_SCRIPT = """
+local key = KEYS[1]
+local limit = tonumber(ARGV[1])
+local expire_time = ARGV[2]
+
+local current = tonumber(redis.call('get', key) or "0")
+if current > 0 then
+    if current + 1 > limit then
+        return redis.call("PTTL", key)
+    end
+    redis.call("INCR", key)
+    return 0
+end
+redis.call("SET", key, 1, "px", expire_time)
+return 0
+"""
+
+
+class RateLimitStore:
+    """Process-wide limiter state. `redis` stays None, and limiting is off, until
+    init() is called with a live connection."""
+
+    redis: Redis | None = None
+    lua_sha: str | None = None
+    lua_script = _LUA_SCRIPT
+    prefix = "rate-limit"
+
+    @classmethod
+    async def init(cls, redis: Redis) -> None:
+        cls.redis = redis
+        cls.lua_sha = await redis.script_load(cls.lua_script)
 
 
 def client_ip(request: Request) -> str:
@@ -28,7 +63,7 @@ async def bff_client_identifier(request: Request) -> str:
     return f"{client_ip(request)}:{request.scope['path']}"
 
 
-async def rate_limit_exceeded(request: Request, response: Response, pexpire: int) -> None:
+def rate_limit_exceeded(pexpire: int) -> None:
     raise HTTPException(
         status_code=429,
         detail="Too many requests. Please slow down.",
@@ -39,23 +74,9 @@ async def rate_limit_exceeded(request: Request, response: Response, pexpire: int
 def rate_limiter(times: int, seconds: int) -> Callable[[Request, Response], Awaitable[None]]:
     """Builds a per-route rate-limit dependency.
 
-    This deliberately doesn't use fastapi_limiter.depends.RateLimiter
-    directly: its __call__ walks `request.app.routes` assuming every route
-    exposes a flat `.path`/`.methods` pair, which no longer holds against the
-    FastAPI version this project resolves to (confirmed by testing --
-    AttributeError: '_IncludedRouter' object has no attribute 'path').
-    Instead this reimplements just RateLimiter._check's Lua-script call,
-    which is all fastapi_limiter==0.1.6 actually needs for correctness here --
-    route/dependency-slot disambiguation isn't needed since each router in
-    this app has exactly one rate_limiter() dependency, and
-    bff_client_identifier already namespaces the key by request path.
-
-    Fails open if Redis (and therefore FastAPILimiter) is unavailable --
+    Fails open if Redis (and therefore RateLimitStore) is unavailable --
     every other Redis touchpoint in this app (CacheRepository,
     get_redis_client()) already fails open the same way.
-
-    TODO: Switch back to fastapi_limiter.depends.RateLimiter once a release
-    compatible with this project's resolved FastAPI version ships.
     """
 
     async def dependency(request: Request, response: Response) -> None:
@@ -76,26 +97,26 @@ async def enforce_rate_limit(
     429 when the limit is exceeded. `scope` splits one route into several buckets,
     for routes whose limit depends on the request body (see map_corrections).
     Fails open exactly as rate_limiter() does."""
-    if FastAPILimiter.redis is None:
+    if RateLimitStore.redis is None:
         return
 
     rate_key = await bff_client_identifier(request)
     if scope is not None:
         rate_key = f"{rate_key}#{scope}"
-    key = f"{FastAPILimiter.prefix}:{rate_key}"
+    key = f"{RateLimitStore.prefix}:{rate_key}"
     milliseconds = seconds * 1000
 
     try:
         try:
-            pexpire = await FastAPILimiter.redis.evalsha(
-                FastAPILimiter.lua_sha, 1, key, str(times), str(milliseconds)
+            pexpire = await RateLimitStore.redis.evalsha(
+                RateLimitStore.lua_sha, 1, key, str(times), str(milliseconds)
             )
         except redis.exceptions.NoScriptError:
-            FastAPILimiter.lua_sha = await FastAPILimiter.redis.script_load(
-                FastAPILimiter.lua_script
+            RateLimitStore.lua_sha = await RateLimitStore.redis.script_load(
+                RateLimitStore.lua_script
             )
-            pexpire = await FastAPILimiter.redis.evalsha(
-                FastAPILimiter.lua_sha, 1, key, str(times), str(milliseconds)
+            pexpire = await RateLimitStore.redis.evalsha(
+                RateLimitStore.lua_sha, 1, key, str(times), str(milliseconds)
             )
     except redis.exceptions.RedisError as exc:
         # The key embeds the caller identifier, so it is not logged.
@@ -106,4 +127,4 @@ async def enforce_rate_limit(
         return
 
     if pexpire != 0:
-        await rate_limit_exceeded(request, response, pexpire)
+        rate_limit_exceeded(pexpire)
