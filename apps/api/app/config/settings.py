@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,10 +13,32 @@ class Settings(BaseSettings):
     environment: Literal["development", "production"] = "development"
     api_host: str = "0.0.0.0"
     api_port: int = 8000
+    # Structured logging (app/logging_config.py). log_format "json" emits one
+    # JSON object per line for the log backend; "text" is for local terminals.
+    log_level: str = "INFO"
+    log_format: Literal["json", "text"] = "json"
     # TODO: Move to environment variables
     database_url: str = "postgresql://gisuser:gisuser@localhost:5432/gis"
+    # SQLAlchemy engine pool (app/repositories/db/connection.py). Every worker
+    # process holds its own pool, so the Postgres connection budget is
+    # workers x (db_pool_size + db_pool_max_overflow) -- see
+    # apps/api/docs/DATABASE_CONNECTIONS.md before raising these.
+    db_pool_size: int = 5
+    db_pool_max_overflow: int = 5
+    # Seconds before a pooled connection is replaced. Keeps us ahead of idle-timeout
+    # drops from NAT gateways and load balancers, which vary by provider (some as low
+    # as a few minutes), and would otherwise surface as failed requests.
+    db_pool_recycle_seconds: int = 1800
+    # Server-side statement_timeout applied to every connection (see
+    # app/repositories/db/connection.py). PostgreSQL cancels any statement that runs
+    # longer, so one slow query cannot hold a pooled connection indefinitely.
+    db_statement_timeout_ms: int = Field(default=5000, gt=0)
     overpass_url: str = "https://overpass-api.de/api/interpreter"
     overpass_max_concurrency: int = 2
+    # Serve facility categories from the local OSM POI snapshot (osm_poi, see
+    # docs/POI_SNAPSHOT.md) when it covers them. False forces every category to
+    # Overpass, e.g. as a kill switch if the snapshot is suspected to be wrong.
+    poi_snapshot_enabled: bool = True
     # Driving routes and DistanceService's facility-distance scoring both use
     # this instance. Walking/cycling routes use their own OSRM instances
     # (separate self-hosted profile extracts -- see docker-compose.yml)
@@ -56,6 +78,28 @@ class Settings(BaseSettings):
     # app/api/deps.py). None (the default, e.g. local dev) skips enforcement
     # entirely; set in production from the API_SHARED_SECRET GitHub secret.
     api_shared_secret: str | None = None
+
+    # Contact form (app/api/contact.py): submissions are emailed via Resend to
+    # contact_recipient_email (the CONTACT_RECIPIENT_EMAIL GitHub secret).
+    # Resend's shared test sender only delivers to the Resend account owner's own
+    # address; override contact_from_email once a domain is verified in Resend.
+    # Recipient or API key unset makes POST /contact return 503 -- local dev needs none.
+    contact_recipient_email: str | None = None
+    resend_api_key: str | None = None
+    resend_emails_url: str = "https://api.resend.com/emails"
+    contact_from_email: str = "onboarding@resend.dev"
+
+    # Map corrections (app/api/map_corrections.py). Submissions outside this
+    # New Zealand bounding box are rejected with 422. Lat -48..-33 and
+    # lon 165..180 cover the mainland and offshore islands.
+    map_correction_min_lat: float = -48.0
+    map_correction_max_lat: float = -33.0
+    map_correction_min_lon: float = 165.0
+    map_correction_max_lon: float = 180.0
+    # HMAC key for client_ip_hash, so stored rows never hold a raw IP. Required
+    # in production (validator below); local dev falls back to a fixed
+    # development key, which only means dev hashes are not secret.
+    map_correction_ip_hash_secret: str | None = None
 
     # Circuit breakers (app/clients/circuit_breaker.py) -- open after this
     # many consecutive failures against the dependency, skip the network call
@@ -98,8 +142,20 @@ class Settings(BaseSettings):
     rate_limit_route_seconds: int = 60
     rate_limit_report_times: int = 5
     rate_limit_report_seconds: int = 60
+    rate_limit_contact_times: int = 3
+    rate_limit_contact_seconds: int = 300
     rate_limit_parcels_times: int = 30
     rate_limit_parcels_seconds: int = 60
+    # POST /client-errors: browser error reports. Generous enough for a real
+    # error loop on one page, tight enough that a script can't flood the logs.
+    rate_limit_client_errors_times: int = 20
+    rate_limit_client_errors_seconds: int = 60
+    # POST /map-corrections: applied per correction type, per IP. Removing a
+    # facility is the more sensitive action, so its limit is stricter.
+    rate_limit_map_correction_add_times: int = 5
+    rate_limit_map_correction_add_seconds: int = 3600
+    rate_limit_map_correction_remove_times: int = 3
+    rate_limit_map_correction_remove_seconds: int = 3600
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
@@ -118,6 +174,12 @@ class Settings(BaseSettings):
                     "linz_api_key must be set when environment=production -- "
                     "every GET /parcels request fails with 502 when it's unset "
                     "(LinzClient raises RuntimeError)."
+                )
+            if not self.map_correction_ip_hash_secret:
+                raise ValueError(
+                    "map_correction_ip_hash_secret must be set when environment=production "
+                    "-- client IP hashes for map corrections would otherwise be "
+                    "reproducible from the public source."
                 )
         return self
 

@@ -4,6 +4,7 @@ import React, { forwardRef } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
   BUTTON_BASE_CLASSES,
+  TEXT_BUTTON_SHAPE_CLASSES,
   buttonColorVariants,
   getFocusRingClass,
   type ButtonActiveVariant,
@@ -34,7 +35,10 @@ export interface ButtonProps extends NativeButtonProps {
   title?: string;
   /** Accessible name, when it needs to differ from the visible `label` (icon-only buttons always use `label`). */
   ariaLabel?: string;
-  onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  /** Optional only for `type="submit"` buttons, which act through their form. */
+  onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  /** Defaults to "button" so a Button never submits a form by accident. */
+  type?: "button" | "submit";
   active?: boolean;
   activeVariant?: ButtonActiveVariant;
   pressed?: boolean;
@@ -54,11 +58,12 @@ export interface ButtonProps extends NativeButtonProps {
 }
 
 const ICON_ONLY_SIZE_CLASSES: Record<ButtonSize, string> = {
-  md: "w-8 h-8 flex items-center justify-center rounded-lg",
-  sm: "p-1.5 rounded-lg",
+  // Below md, icon buttons grow to the 44px minimum touch target.
+  md: "w-8 h-8 max-md:w-11 max-md:h-11 flex items-center justify-center rounded-lg",
+  sm: "p-1.5 max-md:p-3.5 rounded-lg",
   // Same footprint as "md", but circular -- for a modal's close button, the
   // one icon-only affordance conventionally expected to be a round target.
-  close: "w-8 h-8 flex items-center justify-center rounded-full",
+  close: "w-8 h-8 max-md:w-11 max-md:h-11 flex items-center justify-center rounded-full",
 };
 
 const DEFAULT_ICON_SIZE: Record<ButtonSize, number> = {
@@ -76,6 +81,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       title,
       ariaLabel,
       onClick,
+      type = "button",
       active = false,
       activeVariant = "tint",
       pressed,
@@ -96,7 +102,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       ? ICON_ONLY_SIZE_CLASSES[size]
       : Icon
         ? "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap"
-        : "inline-flex items-center justify-center px-4 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap";
+        : TEXT_BUTTON_SHAPE_CLASSES;
 
     const computedClassName = unstyled
       ? className
@@ -111,7 +117,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     return (
       <button
         ref={ref}
-        type="button"
+        type={type}
         onClick={onClick}
         disabled={disabled}
         aria-label={iconOnly ? (ariaLabel ?? label) : ariaLabel}

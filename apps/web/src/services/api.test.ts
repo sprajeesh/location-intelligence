@@ -2,7 +2,9 @@ import {
   ApiError,
   createReport,
   downloadReport,
+  fetchRoute,
   filenameFromContentDisposition,
+  getCategories,
   getReportStatus,
   normalizeAnalyzeResponse,
   normalizeRouteResult,
@@ -318,5 +320,50 @@ describe('report job client', () => {
     expect(filenameFromContentDisposition('attachment; filename="a b.pdf"')).toBe('a b.pdf');
     expect(filenameFromContentDisposition('attachment; filename=r.pdf')).toBe('r.pdf');
     expect(filenameFromContentDisposition(null)).toBeNull();
+  });
+});
+
+describe('API calls send trace IDs', () => {
+  const originalFetch = global.fetch;
+
+  beforeEach(() => {
+    global.fetch = jest.fn();
+  });
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  it('sends the action correlation ID on the request', async () => {
+    (global.fetch as jest.Mock).mockResolvedValue({ ok: true, status: 200, json: async () => ({ status: 'ready' }) });
+
+    await getReportStatus('job-1', 'act-3');
+
+    const headers = new Headers((global.fetch as jest.Mock).mock.calls[0][1].headers);
+    expect(headers.get('X-Correlation-ID')).toBe('act-3');
+    expect(headers.get('X-Request-ID')).toMatch(/^[A-Za-z0-9-]{1,64}$/);
+  });
+
+  it('reports a failure with the status, not a request ID on the error', async () => {
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: false,
+      status: 503,
+      statusText: 'Service Unavailable',
+      json: async () => ({ error: 'Unavailable' }),
+    });
+
+    const error = await getCategories().catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).statusCode).toBe(503);
+  });
+
+  it('keeps the query string out of the network-error message', async () => {
+    (global.fetch as jest.Mock).mockRejectedValue(new TypeError('network down'));
+
+    const error = await fetchRoute(1, 2, 3, 4, 'driving').catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).message).not.toContain('?');
   });
 });

@@ -1,16 +1,16 @@
 """Report job endpoints: create -> poll -> download, plus failure modes."""
 
 import uuid
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 import fakeredis.aioredis as fakeredis
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
-from fastapi_limiter import FastAPILimiter
 from pypdf import PdfReader
 
 from app.api.concurrency import InFlightLimiter
+from app.api.rate_limit import RateLimitStore
 from app.config.settings import get_settings
 from app.main import create_app
 from app.repositories.report_jobs import ReportJobStore
@@ -26,14 +26,12 @@ def _build_client(redis_client, max_in_flight: int = 2):
     application = create_app()
     application.dependency_overrides[get_settings] = override_settings
     scoring_config = build_test_scoring_config()
-    FastAPILimiter.redis = None  # rate limiting off; covered in test_rate_limit
+    RateLimitStore.redis = None  # rate limiting off; covered in test_rate_limit
     with (
         # Never touch a real Redis (a dev machine may have one running): its
         # persisted rate-limit counters would make these tests order-dependent.
         patch("app.main.redis_module.init_redis", new=AsyncMock()),
         patch("app.main.redis_module.get_client", new=AsyncMock(return_value=None)),
-        patch("app.main.create_pool", new=AsyncMock(return_value=MagicMock())),
-        patch("app.main.close_pool", new=AsyncMock()),
         patch("app.main.load_scoring_config", new=AsyncMock(return_value=scoring_config)),
     ):
         with TestClient(application) as client:
@@ -226,7 +224,7 @@ def test_render_timeout_marks_job_failed_and_frees_slot(client, analysis):
 def test_slot_released_when_scheduling_fails(client):
     limiter = client.app.state.report_in_flight_limiter
     with patch("fastapi.BackgroundTasks.add_task", side_effect=RuntimeError("boom")):
-        with pytest.raises(RuntimeError):
-            client.post("/reports", json=BODY)
+        response = client.post("/reports", json=BODY)
+    assert response.status_code == 500  # unhandled errors are answered, not re-raised
     # both slots (cap=2) must still be free
     assert limiter.try_acquire() and limiter.try_acquire()
