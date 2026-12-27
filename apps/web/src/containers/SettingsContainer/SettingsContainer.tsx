@@ -4,9 +4,13 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { Settings } from "lucide-react";
-import { SurfacePanel } from "@/components/ui/SurfacePanel";
-import { ToolbarButton } from "@/components/ToolbarButton";
-import { SettingsModal } from "@/components/SettingsModal";
+import { Button } from "@/components/ui/Button";
+import dynamic from "next/dynamic";
+
+// Only mounted once the user opens Scoring, so keep it out of the first-load bundle.
+const SettingsModal = dynamic(() =>
+  import("@/components/SettingsModal").then((m) => m.SettingsModal),
+);
 import { useCategories } from "@/hooks/useCategories";
 import { useCategoryWeights } from "@/hooks/useCategoryWeights";
 import { useAnalyze } from "@/hooks/useAnalyze";
@@ -20,7 +24,10 @@ import {
   resolveCategoryWeightsForRequest,
 } from "@/utils/facilitySelection";
 
-function weightsEqual(a: Record<string, number>, b: Record<string, number>): boolean {
+function weightsEqual(
+  a: Record<string, number>,
+  b: Record<string, number>,
+): boolean {
   const aKeys = Object.keys(a);
   const bKeys = Object.keys(b);
   if (aKeys.length !== bKeys.length) return false;
@@ -28,17 +35,34 @@ function weightsEqual(a: Record<string, number>, b: Record<string, number>): boo
 }
 
 /**
- * SettingsContainer — the settings gear button at the top of the map toolbar stack,
- * plus the Settings modal it opens. Fetches all facility types up front so the
- * modal can render instantly once opened. Owns saving the user's facility
- * selection to the session store and, if an address is already analyzed,
- * confirming whether to re-run it with the updated selection.
+ * SettingsContainer — the "Scoring" control button (rendered wherever the
+ * app places its app-level controls, e.g. HomeContainer's desktop/mobile
+ * controls), plus the Settings modal it opens. Fetches all facility types up
+ * front so the modal can render instantly once opened. Owns saving the
+ * user's facility selection to the session store and, if an address is
+ * already analyzed, confirming whether to re-run it with the updated
+ * selection.
  */
-export function SettingsContainer() {
+export interface SettingsContainerProps {
+  className?: string;
+  /** Collapse to icon-only below 400px (label stays as the accessible name) — mobile controls only, where buttons share limited space. */
+  iconOnlyOnNarrow?: boolean;
+  /** Always render icon-only (label becomes the accessible name) — mobile map view's floating controls. */
+  iconOnly?: boolean;
+}
+
+export function SettingsContainer({
+  className,
+  iconOnlyOnNarrow = false,
+  iconOnly = false,
+}: SettingsContainerProps = {}) {
   const [isOpen, setIsOpen] = useState(false);
   const [pendingReanalyze, setPendingReanalyze] = useState(false);
   const { categories, isLoading, isError } = useCategories();
-  const { categoryWeights: defaultCategoryWeights, isLoading: isWeightsLoading } = useCategoryWeights();
+  const {
+    categoryWeights: defaultCategoryWeights,
+    isLoading: isWeightsLoading,
+  } = useCategoryWeights();
   const { mutate: analyze } = useAnalyze();
   const {
     selectedFacilities,
@@ -75,7 +99,9 @@ export function SettingsContainer() {
     const weightsChanged = !weightsEqual(newCategoryWeights, previousWeights);
     const changed = facilitiesChanged || weightsChanged;
 
-    setSelectedFacilities(isSameFacilitySet(facilityIds, defaultIds) ? null : facilityIds);
+    setSelectedFacilities(
+      isSameFacilitySet(facilityIds, defaultIds) ? null : facilityIds,
+    );
     // Only persist an explicit weight override when the user actually
     // touched a slider/input -- not based on whether the values happen to
     // match a computed default, since a deliberate entry (e.g. an even
@@ -113,13 +139,20 @@ export function SettingsContainer() {
 
   return (
     <>
-      <SurfacePanel variant="toolbar" className="p-1 flex-shrink-0">
-        <ToolbarButton
-          icon={Settings}
-          label={t("settings.tooltip", { defaultValue: "Settings" })}
-          onClick={() => setIsOpen(true)}
-        />
-      </SurfacePanel>
+      <Button
+        icon={Settings}
+        label={t("settings.buttonLabel", { defaultValue: "Score settings" })}
+        title={t("settings.tooltip", { defaultValue: "Score settings" })}
+        iconOnly={iconOnly}
+        ariaLabel={
+          iconOnlyOnNarrow
+            ? t("settings.buttonLabel", { defaultValue: "Score settings" })
+            : undefined
+        }
+        labelClassName={iconOnlyOnNarrow ? "max-[400px]:hidden" : undefined}
+        onClick={() => setIsOpen(true)}
+        className={className}
+      />
 
       {isOpen &&
         createPortal(
