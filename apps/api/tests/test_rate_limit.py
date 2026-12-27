@@ -1,7 +1,7 @@
-"""Tests for the fastapi-limiter integration (app/api/rate_limit.py).
+"""Tests for the rate limiter (app/api/rate_limit.py).
 
 Every other fixture in this suite runs with Redis unreachable (no Redis
-service in CI), so FastAPILimiter.redis stays None and rate limiting is a
+service in CI), so RateLimitStore.redis stays None and rate limiting is a
 no-op everywhere else. This file is the one place that actually exercises
 enforcement, using fakeredis so the real Lua-script-based limiter runs
 end-to-end without a real Redis server.
@@ -12,9 +12,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import fakeredis.aioredis as fakeredis
 import pytest
 from fastapi.testclient import TestClient
-from fastapi_limiter import FastAPILimiter
 
-from app.api.rate_limit import bff_client_identifier, rate_limit_exceeded
+from app.api.rate_limit import RateLimitStore
 from app.clients.osrm import OSRMClient
 from app.clients.overpass import OverpassClient
 from app.main import create_app
@@ -60,23 +59,19 @@ async def fake_redis():
 
 @pytest.fixture
 async def rate_limited_client(fake_redis):
-    """A TestClient with FastAPILimiter backed by a real (fake) Redis, so
+    """A TestClient with RateLimitStore backed by a real (fake) Redis, so
     rate limiting is actually enforced.
 
-    FastAPILimiter.redis is a class-level attribute shared across the whole
+    RateLimitStore.redis is a class-level attribute shared across the whole
     pytest run, so it's explicitly reset to None in teardown -- otherwise
     every other test module's TestClient (which relies on
-    `FastAPILimiter.redis is None` to skip rate limiting) would get polluted
+    `RateLimitStore.redis is None` to skip rate limiting) would get polluted
     by whatever this fixture leaves behind.
     """
-    await FastAPILimiter.init(
-        fake_redis, identifier=bff_client_identifier, http_callback=rate_limit_exceeded
-    )
+    await RateLimitStore.init(fake_redis)
 
     application = create_app()
     with (
-        patch("app.main.create_pool", new=AsyncMock(return_value=MagicMock())),
-        patch("app.main.close_pool", new=AsyncMock()),
         patch(
             "app.main.load_scoring_config",
             new=AsyncMock(return_value=build_test_scoring_config()),
@@ -86,7 +81,7 @@ async def rate_limited_client(fake_redis):
             _wire_test_state(application)
             yield client
 
-    FastAPILimiter.redis = None
+    RateLimitStore.redis = None
 
 
 def _analyze_body() -> dict:
@@ -202,14 +197,14 @@ class TestRateLimitEnforced:
 
 
 class TestRateLimitFailsOpen:
-    """With FastAPILimiter.redis left None (the state every other fixture in
+    """With RateLimitStore.redis left None (the state every other fixture in
     this suite runs with, matching a real Redis outage), rate limiting must
     never turn into a hard failure -- see rate_limiter()'s fail-open wrapper."""
 
     def test_requests_past_the_configured_limit_still_succeed(
         self, test_client: TestClient
     ) -> None:
-        assert FastAPILimiter.redis is None
+        assert RateLimitStore.redis is None
 
         with patch(
             "app.services.facilities.FacilitiesService.fetch_all",
