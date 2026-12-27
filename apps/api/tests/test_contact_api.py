@@ -4,8 +4,8 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
-from fastapi_limiter import FastAPILimiter
 
+from app.api.rate_limit import RateLimitStore
 from app.services.contact_mailer import ContactMailerUnavailable
 
 VALID = {"firstName": "Aroha", "lastName": "Ngata", "email": "aroha@example.com", "message": "Hi"}
@@ -16,7 +16,7 @@ SEND = "app.api.contact.send_contact_email"
 def _no_rate_limit(test_client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     """The limiter keys persist in a real local Redis between runs; these tests
     cover the handler, not the limit (see test_rate_limit.py)."""
-    monkeypatch.setattr(FastAPILimiter, "redis", None)
+    monkeypatch.setattr(RateLimitStore, "redis", None)
 
 
 class TestSubmitContact:
