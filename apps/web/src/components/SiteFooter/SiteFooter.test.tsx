@@ -4,6 +4,8 @@ import { SiteFooter } from "./SiteFooter";
 
 let mockLocale = "en";
 
+jest.mock("next/navigation", () => ({ usePathname: () => "/about" }));
+
 jest.mock("next-intl/server", () => ({
   getLocale: async () => mockLocale,
   getTranslations:
@@ -21,20 +23,30 @@ describe("SiteFooter", () => {
   });
 
   const hrefs = () => {
-    const allLinks = screen.getAllByRole("link").map((l) => l.getAttribute("href"));
+    const allLinks = screen
+      .getAllByRole("link")
+      .filter((l) => !l.hasAttribute("hreflang"))
+      .map((l) => l.getAttribute("href"));
     // Return unique hrefs since both responsive layouts render the same links
     return Array.from(new Set(allLinks));
   };
 
-  it("links to About, FAQ and Data sources without a locale prefix for the default locale", async () => {
+  it("links to About, Contact, FAQ and Data sources without a locale prefix for the default locale", async () => {
     await renderFooter();
-    expect(hrefs()).toEqual(["/about", "/faq", "/data-sources"]);
+    expect(hrefs()).toEqual(["/about", "/contact", "/faq", "/data-sources"]);
   });
 
   it("prefixes the links for non-default locales", async () => {
     mockLocale = "mi";
     await renderFooter();
-    expect(hrefs()).toEqual(["/mi/about", "/mi/faq", "/mi/data-sources"]);
+    expect(hrefs()).toEqual(["/mi/about", "/mi/contact", "/mi/faq", "/mi/data-sources"]);
+  });
+
+  it("orders desktop links About, Contact, FAQ, Data sources", async () => {
+    await renderFooter();
+    const desktop = screen.getAllByRole("navigation")[0]!;
+    const labels = Array.from(desktop.querySelectorAll("a:not([hreflang])")).map((a) => a.textContent);
+    expect(labels).toEqual(["about", "contact", "faq", "dataSources"]);
   });
 
   it("renders both short and long labels in the markup (not display:none) so crawlers see them", async () => {
@@ -47,6 +59,17 @@ describe("SiteFooter", () => {
     // Both layouts render the same full "dataSources" label (not hidden with display:none)
     const hasLongLabel = dataLinks.some((l) => l.textContent?.includes("dataSources"));
     expect(hasLongLabel).toBe(true);
+  });
+
+  it("renders a single nav; mobile links live in MobileMenu", async () => {
+    await renderFooter();
+    expect(screen.getAllByRole("navigation")).toHaveLength(1);
+  });
+
+  it("does not render a language switcher; it lives in the header and MobileMenu", async () => {
+    mockLocale = "mi";
+    await renderFooter();
+    expect(screen.getAllByRole("link").filter((l) => l.hasAttribute("hreflang"))).toHaveLength(0);
   });
 
   it("shows the app version from package.json", async () => {

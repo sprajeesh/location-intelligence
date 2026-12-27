@@ -67,11 +67,6 @@ jest.mock('@/components/ReportButton', () => ({
   ),
 }));
 jest.mock('@/hooks/useIsDesktop', () => ({ useIsDesktop: jest.fn(() => true) }));
-jest.mock('@/containers/MobileControlsBar', () => ({
-  MobileControlsBar: ({ report }: { report: { disabled: boolean } }) => (
-    <div data-testid="mobile-controls-bar" data-report-disabled={String(report.disabled)} />
-  ),
-}));
 jest.mock('@/components/LoadingSkeleton', () => ({
   __esModule: true,
   default: ({ count }: { count: number }) => (
@@ -284,6 +279,8 @@ const makeStoreState = (overrides = {}) => ({
 // behaviour is opt-in per test.
 const setViewportWidth = (width: number) => {
   Object.defineProperty(window, 'innerWidth', { writable: true, configurable: true, value: width });
+  // The component asks useIsDesktop (mocked here), so keep the mock in step.
+  mockUseIsDesktop.mockReturnValue(width >= 768);
 };
 
 describe('ResultsPanel', () => {
@@ -334,38 +331,6 @@ describe('ResultsPanel', () => {
       mockUseLocationStore.mockReturnValue(makeStoreState());
       render(<ResultsPanel />);
       expect(screen.queryByRole('button', { name: /Report|Generate report|Download report/ })).not.toBeInTheDocument();
-    });
-  });
-
-  describe('Mobile controls bar', () => {
-    beforeEach(() => {
-      mockUseLocationStore.mockReturnValue(
-        makeStoreState({ analysisResult: mockAnalysisResult, selectedAddress: MOCK_ADDRESS }),
-      );
-    });
-
-    it('is shown on mobile and fed the report action', () => {
-      mockUseIsDesktop.mockReturnValue(false);
-      render(<ResultsPanel />);
-      const bar = screen.getByTestId('mobile-controls-bar');
-      expect(bar).toBeInTheDocument();
-      expect(bar).toHaveAttribute('data-report-disabled', 'false');
-    });
-
-    it('is hidden on desktop, where Report lives in the panel footer', () => {
-      render(<ResultsPanel />);
-      expect(screen.queryByTestId('mobile-controls-bar')).not.toBeInTheDocument();
-    });
-
-    it('is not shown while analyzing or before any analysis', () => {
-      mockUseIsDesktop.mockReturnValue(false);
-      mockUseLocationStore.mockReturnValue(makeStoreState({ isAnalyzing: true }));
-      const { unmount } = render(<ResultsPanel />);
-      expect(screen.queryByTestId('mobile-controls-bar')).not.toBeInTheDocument();
-      unmount();
-      mockUseLocationStore.mockReturnValue(makeStoreState());
-      render(<ResultsPanel />);
-      expect(screen.queryByTestId('mobile-controls-bar')).not.toBeInTheDocument();
     });
   });
 
