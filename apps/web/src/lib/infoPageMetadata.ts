@@ -18,6 +18,8 @@ interface InfoPageMetadataInput {
  */
 export function infoPageMetadata({ locale, path, title, description }: InfoPageMetadataInput): Metadata {
   const isDefaultLocale = locale === routing.defaultLocale;
+  // Setting openGraph here replaces the parent's, so the image is repeated.
+  const images = [{ url: '/og-image-1200x630.png', width: 1200, height: 630, alt: title }];
   return {
     title,
     description,
@@ -28,6 +30,8 @@ export function infoPageMetadata({ locale, path, title, description }: InfoPageM
       description,
       url: localizedPath(locale, path),
       type: 'website',
+      images,
     },
+    twitter: { card: 'summary_large_image', title, description, images },
   };
 }
