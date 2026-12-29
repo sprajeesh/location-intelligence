@@ -20,7 +20,7 @@ export function HomeIntro({ locale }: { locale: string }) {
       <p className="mt-1 text-sm text-slate-600">{t("body")}</p>
       <Link
         href={localizedPath(locale, "/faq")}
-        className="mt-2 inline-block text-sm font-medium text-primary-600 hover:underline focus-visible:underline"
+        className="mt-2 inline-flex min-h-11 items-center md:min-h-0 text-sm font-medium text-primary-600 hover:underline focus-visible:underline"
       >
         {t("faqLink")}
       </Link>
