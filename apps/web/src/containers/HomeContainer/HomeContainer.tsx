@@ -19,6 +19,7 @@ import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { SettingsContainer } from "@/containers/SettingsContainer";
 import { ReportButton } from "@/components/ReportButton";
 import { MobileMenu } from "@/components/MobileMenu";
+import { HomeIntro } from "@/components/HomeIntro";
 import { ResultsSheet } from "@/components/ResultsSheet";
 import { SURFACE_PANEL_CLASSES } from "@/components/ui/SurfacePanel";
 
@@ -207,6 +208,13 @@ export function HomeContainer() {
                     : "min-h-0 overflow-hidden pointer-events-auto h-[50dvh] bottom-0 left-0 right-0 absolute sm:w-full md:relative md:h-auto md:flex-1 md:mt-0"
                 }
               >
+                {/* English only until there is reviewed te reo Māori copy.
+                Anchored to the bottom on mobile, clear of the map attribution. */}
+                {!hasActivePanel && locale === "en" && (
+                  <div className="flex h-full flex-col justify-end px-4 pb-8 md:justify-start md:px-0 md:pb-0">
+                    <HomeIntro locale={locale} />
+                  </div>
+                )}
                 <AnalysisContainer />
               </div>
             </div>

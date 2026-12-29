@@ -10,6 +10,14 @@ describe('infoPageMetadata', () => {
     expect(m.openGraph?.url).toBe('/faq');
   });
 
+  it('includes a social preview image', () => {
+    const m = infoPageMetadata({ locale: 'en', ...input });
+    expect(m.openGraph?.images).toEqual([
+      expect.objectContaining({ url: '/og-image-1200x630.png' }),
+    ]);
+    expect(m.twitter?.images).toEqual(m.openGraph?.images);
+  });
+
   it('noindexes other locales and canonicalises them to the English page', () => {
     const m = infoPageMetadata({ locale: 'mi', ...input });
     expect(m.alternates?.canonical).toBe('/faq');

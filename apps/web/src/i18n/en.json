@@ -213,6 +213,11 @@
     "buttonLabel": "Language",
     "tooltip": "Switch language"
   },
+  "homeIntro": {
+    "title": "Check what's near any New Zealand address",
+    "body": "Search an address to see nearby schools, GPs, bus stops, train stations and supermarkets, with a location score out of 100. Free, no sign-up.",
+    "faqLink": "How the score works"
+  },
   "footer": {
     "navLabel": "Site",
     "appName": "Location Intelligence",
