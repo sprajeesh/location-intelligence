@@ -23,7 +23,7 @@ jobs:
         uses: pnpm/action-setup@v6
 
       - name: Set up Node.js
-        uses: actions/setup-node@680d1e489b82f1243de15bc7665c0007e3c9a860
+        uses: actions/setup-node@ebcb37d84df9ac7f6d8499870d7b519060d3c7f1
         with:
           node-version: 24
           cache: "pnpm"
