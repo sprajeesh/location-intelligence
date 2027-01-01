@@ -11,7 +11,7 @@ dependencies = [
     # Not imported directly; floor keeps Snyk-flagged releases out.
     "starlette>=1.11.2",
     "redis>=8.1.0",
-    "asyncpg>=0.31.0",
+    "asyncpg>=0.32.0",
     "alembic>=1.20.0",
     "psycopg[binary]>=3.3.10",
     "reportlab>=5.2.0",
