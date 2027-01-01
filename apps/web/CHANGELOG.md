@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.33.0](https://github.com/sprajeesh/location-intelligence/compare/web@v0.32.1...web@v0.33.0) (2027-01-01)
+
+
+### Features
+
+* **web:** improve SEO indexability of the home and info pages ([#471](https://github.com/sprajeesh/location-intelligence/issues/471)) ([9a2cd18](https://github.com/sprajeesh/location-intelligence/commit/9a2cd181af2e9b7eb13db89b7c6709a06feac4af))
+
 ## [0.32.1](https://github.com/sprajeesh/location-intelligence/compare/web@v0.32.0...web@v0.32.1) (2026-10-28)
 
 
